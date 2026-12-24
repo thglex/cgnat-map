@@ -370,11 +370,14 @@
                             <label for="fasttrackOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
                                 FastTrack (Filter)
                             </label>
-                            <select id="fasttrackOption" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
+                            <select id="fasttrackOption" onchange="syncDisabledFields()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
                                 <option value="s" selected>Ativo (Recomendado)</option>
                                 <option value="n">Inativo</option>
                             </select>
-                            <p class="text-[10px] text-slate-500 mt-1">Adiciona regras fasttrack em /ip firewall filter.</p>
+                            <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
+                                <input type="checkbox" id="fasttrackHwOffload" checked class="rounded border-slate-300 dark:border-slate-600">
+                                Incluir <code>hw-offload=yes</code> <span class="opacity-75">(desmarcar em CCR1036)</span>
+                            </label>
                         </div>
 
                         <!-- Out-Interface per NAT rule -->
@@ -768,6 +771,8 @@
             document.getElementById('ignoreData').disabled = ignDisabled;
             document.getElementById('ignoreNoTrack').disabled = ignDisabled;
             document.getElementById('blackholeInterface').disabled = document.getElementById('blackholeOption').value !== 'e';
+            const ftDisabled = document.getElementById('fasttrackOption').value === 'n';
+            document.getElementById('fasttrackHwOffload').disabled = ftDisabled;
         }
 
         /* ---- IP Helpers ---- */
@@ -1199,8 +1204,9 @@
 
                 // 2. FastTrack filter rules
                 if (fasttrackOpt === 's') {
+                    const hwOffload = document.getElementById('fasttrackHwOffload').checked ? ' hw-offload=yes' : '';
                     script += `# FASTTRACK\n`;
-                    script += `${cmd.filter} chain=forward action=fasttrack-connection connection-state=established,related\n`;
+                    script += `${cmd.filter} chain=forward action=fasttrack-connection connection-state=established,related${hwOffload}\n`;
                     script += `${cmd.filter} chain=forward action=accept connection-state=established,related\n\n`;
                 }
 
@@ -1744,6 +1750,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('jumpChainName').value = 'CGNAT';
             document.getElementById('chainSequence').value = '0';
             document.getElementById('fasttrackOption').value = 's';
+            document.getElementById('fasttrackHwOffload').checked = true;
             document.getElementById('publicInterfaceNat').value = '';
             document.getElementById('searchInput').value = '';
 
