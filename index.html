@@ -852,6 +852,17 @@
                 });
             }
             if (fieldId === 'mtkMethod' || fieldId === 'a10Method') updateVendorBadge();
+            if (fieldId === 'ignoreOption') {
+                const ignDataEl = document.getElementById('ignoreData');
+                if (ignDataEl) {
+                    const cur = ignDataEl.value.trim();
+                    if (value === 'l' && (!cur || cur === '10.0.0.0/8')) {
+                        ignDataEl.value = '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16';
+                    } else if (value === 's' && cur === '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16') {
+                        ignDataEl.value = '10.0.0.0/8';
+                    }
+                }
+            }
             if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption' || fieldId === 'rosVersionSelect') {
                 syncDisabledFields();
             }
