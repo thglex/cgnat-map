@@ -1279,11 +1279,11 @@
                         }
                         if (blackholeOpt === 's') {
                             script += rosVersion === 'v7'
-                                ? `${cmd.route} blackhole distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_BLACKHOLE\n`
+                                ? `${cmd.route} blackhole comment=CGNAT_BLACKHOLE disabled=no dst-address=${seg.raw}\n`
                                 : `${cmd.route} type=blackhole distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_BLACKHOLE\n`;
                         } else if (blackholeOpt === 'i') {
                             script += rosVersion === 'v7'
-                                ? `${cmd.route} blackhole distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_BLACKHOLE\n`
+                                ? `${cmd.route} blackhole comment=CGNAT_BLACKHOLE disabled=no dst-address=${seg.raw}\n`
                                 : `${cmd.route} type=unreachable distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_UNREACHABLE\n`;
                         } else if (blackholeOpt === 'e' && blackholeIf) {
                             script += `${cmd.route} dst-address=${seg.raw} gateway=${blackholeIf} disabled=no comment=CGNAT_NULL_ROUTE\n`;
@@ -1340,7 +1340,6 @@
 
                 // 5. Translation rules
                 let natRulesCount = 0;
-                const disAttr = rosVersion === 'v6' ? ' disabled=no' : '';
 
                 if (useGroupedNetmap) {
                     const pubSeg = parsedPoolsMeta.publicSegments[0];
@@ -1404,10 +1403,10 @@
                         const portRange = `${pStart}-${pEnd}`;
 
                         protos.forEach(proto => {
-                            script += `${cmd.nat} action=netmap chain=${subChain} protocol=${proto} src-address=${grpCidr} to-addresses=${pubSeg.raw} to-ports=${portRange}${disAttr}\n`;
+                            script += `${cmd.nat} action=netmap chain=${subChain} protocol=${proto} src-address=${grpCidr} to-addresses=${pubSeg.raw} to-ports=${portRange}\n`;
                             natRulesCount++;
                         });
-                        script += `${cmd.nat} action=netmap chain=${subChain} src-address=${grpCidr} to-addresses=${pubSeg.raw}${disAttr}\n`;
+                        script += `${cmd.nat} action=netmap chain=${subChain} src-address=${grpCidr} to-addresses=${pubSeg.raw}\n`;
                         natRulesCount++;
                     }
                     scriptDesc.textContent = `* Estrutura hierárquica jump + netmap (${natRulesCount} regras NAT, ${groupCount} blocos /${groupMask}) para RouterOS ${rosVersion.toUpperCase()}.`;
@@ -1423,7 +1422,7 @@
                     }
                     generatedMapData.forEach(item => {
                         protos.forEach(proto => {
-                            script += `${cmd.nat} chain=${jumpChain} action=src-nat protocol=${proto} src-address=${item.privateIp} to-addresses=${item.publicIp} to-ports=${item.portRange} comment="CGNAT ${item.privateIp}"${disAttr}\n`;
+                            script += `${cmd.nat} chain=${jumpChain} action=src-nat protocol=${proto} src-address=${item.privateIp} to-addresses=${item.publicIp} to-ports=${item.portRange} comment="CGNAT ${item.privateIp}"\n`;
                             natRulesCount++;
                         });
                     });
