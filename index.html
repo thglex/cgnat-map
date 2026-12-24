@@ -355,6 +355,28 @@
                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
                         </div>
 
+                        <!-- Chain Sequence Start -->
+                        <div class="mtk-field">
+                            <label for="chainSequence" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Numeração Inicial das Chains
+                            </label>
+                            <input type="number" id="chainSequence" value="0" min="0" max="2147483392" step="1"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                            <p class="text-[10px] text-slate-500 mt-1">Sufixo inicial (ex.: CGNAT_0, CGNAT_1...).</p>
+                        </div>
+
+                        <!-- FastTrack Option -->
+                        <div class="mtk-field">
+                            <label for="fasttrackOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                FastTrack (Filter)
+                            </label>
+                            <select id="fasttrackOption" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
+                                <option value="s" selected>Ativo (Recomendado)</option>
+                                <option value="n">Inativo</option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-1">Adiciona regras fasttrack em /ip firewall filter.</p>
+                        </div>
+
                         <!-- Out-Interface per NAT rule -->
                         <div class="mtk-field">
                             <label for="publicInterfaceNat" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -1117,6 +1139,8 @@
                 const blackholeOpt = document.getElementById('blackholeOption').value;
                 const blackholeIf = document.getElementById('blackholeInterface').value.trim();
                 const jumpChain = document.getElementById('jumpChainName').value.trim() || 'CGNAT';
+                const chainSeqStart = Math.max(0, parseInt(document.getElementById('chainSequence').value, 10) || 0);
+                const fasttrackOpt = document.getElementById('fasttrackOption').value;
                 const publicIfNat = document.getElementById('publicInterfaceNat').value.trim();
 
                 const protos = protocol === 'tcpudp' ? ['tcp', 'udp'] : ['tcp'];
@@ -1138,15 +1162,16 @@
 
                 let script = `# ========================================================\n`;
                 script += `# CGNAT DETERMINISTICO - MIKROTIK ROUTEROS (${rosVersion.toUpperCase()})\n`;
-                script += `# Metodo: ${parsedPoolsMeta.method} | Regras: ${useGroupedNetmap ? 'netmap agrupado' : 'src-nat individual'}\n`;
+                script += `# Metodo: ${parsedPoolsMeta.method} | Regras: ${useGroupedNetmap ? 'netmap hierarquico' : 'src-nat individual'}\n`;
+                script += `# Assinantes: ${parsedPoolsMeta.totalPrivate} | IPs Publicos: ${parsedPoolsMeta.totalPublic}\n`;
                 script += `# Proporcao: 1:${parsedPoolsMeta.usersPerNatIp} | Portas/cliente: ${parsedPoolsMeta.portsPerUser} (inicio ${parsedPoolsMeta.startPort})\n`;
                 script += `# Protocolos: ${protocol === 'tcpudp' ? 'TCP/UDP' : 'TCP'}\n`;
                 script += `# Gerado em: ${new Date().toLocaleString('pt-BR')}\n`;
                 script += `# ========================================================\n\n`;
 
-                // 1. Blackhole routes (RouterOS v6 vs v7 syntax fix)
+                // 1. Blackhole routes (RouterOS v6 vs v7 syntax)
                 if (blackholeOpt !== 'n') {
-                    script += `# Rota de Blackhole / Protecao contra Loop\n/ip route\n`;
+                    script += `# BLACKHOLE\n`;
                     parsedPoolsMeta.publicSegments.forEach(seg => {
                         if (!seg.isCidr) {
                             script += `# AVISO: Range ${seg.raw} nao e CIDR valido para /ip route; ajuste manualmente.\n`;
@@ -1154,65 +1179,63 @@
                         }
                         if (blackholeOpt === 's') {
                             script += rosVersion === 'v7'
-                                ? `add dst-address=${seg.raw} blackhole comment="CGNAT - Blackhole"\n`
-                                : `add dst-address=${seg.raw} type=blackhole comment="CGNAT - Blackhole"\n`;
+                                ? `/ip route add blackhole distance=254 dst-address=${seg.raw} comment=CGNAT_BLACKHOLE\n`
+                                : `/ip route add type=blackhole distance=254 dst-address=${seg.raw} comment=CGNAT_BLACKHOLE\n`;
                         } else if (blackholeOpt === 'i') {
                             script += rosVersion === 'v7'
-                                ? `add dst-address=${seg.raw} blackhole comment="CGNAT - Unreachable (v7 usa blackhole)"\n`
-                                : `add dst-address=${seg.raw} type=unreachable comment="CGNAT - Unreachable"\n`;
+                                ? `/ip route add blackhole distance=254 dst-address=${seg.raw} comment=CGNAT_BLACKHOLE\n`
+                                : `/ip route add type=unreachable distance=254 dst-address=${seg.raw} comment=CGNAT_UNREACHABLE\n`;
                         } else if (blackholeOpt === 'e' && blackholeIf) {
-                            script += `add dst-address=${seg.raw} gateway=${blackholeIf} comment="CGNAT - Null Route"\n`;
+                            script += `/ip route add dst-address=${seg.raw} gateway=${blackholeIf} comment=CGNAT_NULL_ROUTE\n`;
                         }
                     });
                     script += `\n`;
                 }
 
-                // 2. RAW notrack bypass (previously ignored checkbox fix)
+                // 2. FastTrack filter rules
+                if (fasttrackOpt === 's') {
+                    script += `# FASTTRACK\n`;
+                    script += `/ip firewall filter add chain=forward action=fasttrack-connection connection-state=established,related\n`;
+                    script += `/ip firewall filter add chain=forward action=accept connection-state=established,related\n\n`;
+                }
+
+                // 3. RAW notrack bypass
                 if (ignoreOpt !== 'n' && ignoreData && ignoreNoTrack) {
-                    script += `# Bypass em /ip firewall raw (notrack)\n/ip firewall raw\n`;
+                    script += `# BYPASS RAW (NOTRACK)\n`;
                     const items = ignoreData.split(',').map(s => s.trim()).filter(Boolean);
                     parsedPoolsMeta.privateSegments.forEach(seg => {
                         const srcAttr = seg.isCidr ? `src-address=${seg.raw}` : `src-address=${seg.startIp}-${seg.endIp}`;
                         if (ignoreOpt === 'l') {
                             items.forEach(listName => {
-                                script += `add chain=prerouting action=notrack ${srcAttr} dst-address-list=${listName}${mtkInAttr} comment="CGNAT - NoTrack ${listName}"\n`;
+                                script += `/ip firewall raw add chain=prerouting action=notrack ${srcAttr} dst-address-list=${listName}${mtkInAttr} comment="CGNAT_NOTRACK_${listName}"\n`;
                             });
                         } else {
                             items.forEach(pfx => {
-                                script += `add chain=prerouting action=notrack ${srcAttr} dst-address=${pfx}${mtkInAttr} comment="CGNAT - NoTrack ${pfx}"\n`;
+                                script += `/ip firewall raw add chain=prerouting action=notrack ${srcAttr} dst-address=${pfx}${mtkInAttr} comment="CGNAT_NOTRACK_${pfx}"\n`;
                             });
                         }
                     });
                     script += `\n`;
                 }
 
-                // 3. NAT bypass rules (fixed ignoreOpt vs cgnatOpt + dst-address-list + multi-segment src-address)
-                script += `/ip firewall nat\n`;
+                // 4. NAT bypass rules
+                script += `# CGNAT\n`;
                 if (ignoreOpt !== 'n' && ignoreData) {
-                    script += `# Regras de Bypass de Trafego Local\n`;
                     const items = ignoreData.split(',').map(s => s.trim()).filter(Boolean);
                     parsedPoolsMeta.privateSegments.forEach(seg => {
                         const srcAttr = seg.isCidr ? `src-address=${seg.raw}` : `src-address=${seg.startIp}-${seg.endIp}`;
                         if (ignoreOpt === 'l') {
                             items.forEach(listName => {
-                                script += `add chain=srcnat action=accept ${srcAttr} dst-address-list=${listName}${mtkInAttr} comment="CGNAT - Bypass list ${listName}"\n`;
+                                script += `/ip firewall nat add chain=srcnat action=accept ${srcAttr} dst-address-list=${listName}${mtkInAttr} comment="CGNAT_BYPASS_${listName}"\n`;
                             });
                         } else {
                             items.forEach(pfx => {
-                                script += `add chain=srcnat action=accept ${srcAttr} dst-address=${pfx}${mtkInAttr} comment="CGNAT - Bypass ${pfx}"\n`;
+                                script += `/ip firewall nat add chain=srcnat action=accept ${srcAttr} dst-address=${pfx}${mtkInAttr} comment="CGNAT_BYPASS_${pfx}"\n`;
                             });
                         }
                     });
                     script += `\n`;
                 }
-
-                // 4. Jump rules (one per private segment)
-                script += `# Direcionamento para Chain ${jumpChain}\n`;
-                parsedPoolsMeta.privateSegments.forEach(seg => {
-                    const srcAttr = seg.isCidr ? `src-address=${seg.raw}` : `src-address=${seg.startIp}-${seg.endIp}`;
-                    script += `add chain=srcnat action=jump jump-target=${jumpChain} ${srcAttr}${mtkInAttr}${mtkOutAttr} comment="CGNAT - Jump ${jumpChain}"\n`;
-                });
-                script += `\n`;
 
                 // 5. Translation rules
                 let natRulesCount = 0;
@@ -1223,29 +1246,83 @@
                     const privSeg = parsedPoolsMeta.privateSegments[0];
                     const groupCount = Math.ceil(parsedPoolsMeta.totalPrivate / pubSeg.count);
                     const groupMask = pubSeg.maskBits;
+                    const useSlash24Parents = (groupMask > 24 && parsedPoolsMeta.totalPrivate >= 256);
 
-                    script += `# Regras Deterministicas Agrupadas (action=netmap - ${groupCount} blocos /${groupMask})\n`;
+                    // Level-1 /24 jump chains (keeps RouterOS CPU lookup O(1)/tree instead of flat scan)
+                    const slash24Map = new Map();
+                    if (useSlash24Parents) {
+                        for (let g = 0; g < groupCount; g++) {
+                            const grpStartInt = (privSeg.startInt + (g * pubSeg.count)) >>> 0;
+                            const p24Int = (grpStartInt & 0xffffff00) >>> 0;
+                            const p24Str = intToIp(p24Int);
+                            if (!slash24Map.has(p24Int)) {
+                                const parts = p24Str.split('.');
+                                slash24Map.set(p24Int, {
+                                    cidr: `${p24Str}/24`,
+                                    chain: `${jumpChain}_${parts[0]}_${parts[1]}_${parts[2]}`,
+                                    groups: []
+                                });
+                            }
+                            slash24Map.get(p24Int).groups.push(g);
+                        }
+
+                        slash24Map.forEach(entry => {
+                            script += `/ip firewall nat add chain=srcnat src-address=${entry.cidr}${mtkInAttr}${mtkOutAttr} action=jump jump-target=${entry.chain}\n`;
+                            natRulesCount++;
+                        });
+                        script += `\n`;
+
+                        slash24Map.forEach(entry => {
+                            entry.groups.forEach(g => {
+                                const grpStartInt = (privSeg.startInt + (g * pubSeg.count)) >>> 0;
+                                const grpCidr = `${intToIp(grpStartInt)}/${groupMask}`;
+                                const subChain = `${jumpChain}_${chainSeqStart + g}`;
+                                script += `/ip firewall nat add chain=${entry.chain} src-address=${grpCidr} action=jump jump-target=${subChain}\n`;
+                                natRulesCount++;
+                            });
+                        });
+                        script += `\n`;
+                    } else {
+                        for (let g = 0; g < groupCount; g++) {
+                            const grpStartInt = (privSeg.startInt + (g * pubSeg.count)) >>> 0;
+                            const grpCidr = `${intToIp(grpStartInt)}/${groupMask}`;
+                            const subChain = `${jumpChain}_${chainSeqStart + g}`;
+                            script += `/ip firewall nat add chain=srcnat src-address=${grpCidr}${mtkInAttr}${mtkOutAttr} action=jump jump-target=${subChain}\n`;
+                            natRulesCount++;
+                        }
+                        script += `\n`;
+                    }
+
+                    // Level-3 netmap rules (TCP + UDP + protocol-less fallback per chain)
                     for (let g = 0; g < groupCount; g++) {
                         const grpStartInt = (privSeg.startInt + (g * pubSeg.count)) >>> 0;
                         const grpCidr = `${intToIp(grpStartInt)}/${groupMask}`;
+                        const subChain = `${jumpChain}_${chainSeqStart + g}`;
                         const pStart = parsedPoolsMeta.startPort + (g * parsedPoolsMeta.portsPerUser);
                         const pEnd = pStart + parsedPoolsMeta.portsPerUser - 1;
                         const portRange = `${pStart}-${pEnd}`;
 
                         protos.forEach(proto => {
-                            script += `add chain=${jumpChain} action=netmap protocol=${proto} src-address=${grpCidr}${extraOut} to-addresses=${pubSeg.raw} to-ports=${portRange} comment="CGNAT G${g + 1} ${grpCidr} (${portRange})"${disAttr}\n`;
+                            script += `/ip firewall nat add action=netmap chain=${subChain} protocol=${proto} src-address=${grpCidr}${extraOut} to-addresses=${pubSeg.raw} to-ports=${portRange}${disAttr}\n`;
                             natRulesCount++;
                         });
+                        script += `/ip firewall nat add action=netmap chain=${subChain} src-address=${grpCidr}${extraOut} to-addresses=${pubSeg.raw}${disAttr}\n`;
+                        natRulesCount++;
                     }
-                    scriptDesc.textContent = `* Modo netmap agrupado (${natRulesCount} regras NAT) — compatível com RouterOS ${rosVersion.toUpperCase()} e idêntico ao mapa intercalado.`;
+                    scriptDesc.textContent = `* Estrutura hierárquica jump + netmap (${natRulesCount} regras NAT, ${groupCount} blocos /${groupMask}) para RouterOS ${rosVersion.toUpperCase()}.`;
                 } else {
+                    parsedPoolsMeta.privateSegments.forEach(seg => {
+                        const srcAttr = seg.isCidr ? `src-address=${seg.raw}` : `src-address=${seg.startIp}-${seg.endIp}`;
+                        script += `/ip firewall nat add chain=srcnat action=jump jump-target=${jumpChain} ${srcAttr}${mtkInAttr}${mtkOutAttr} comment="CGNAT_JUMP_${jumpChain}"\n`;
+                        natRulesCount++;
+                    });
+                    script += `\n`;
                     if (ruleMode === 'netmap' && parsedPoolsMeta.method === 'netmap') {
                         script += `# AVISO: Pools com multiplos segmentos/nao alinhados em potencia de 2; usando src-nat individual.\n`;
                     }
-                    script += `# Regras Deterministicas Individuais (action=src-nat)\n`;
                     generatedMapData.forEach(item => {
                         protos.forEach(proto => {
-                            script += `add chain=${jumpChain} action=src-nat protocol=${proto} src-address=${item.privateIp}${extraOut} to-addresses=${item.publicIp} to-ports=${item.portRange} comment="CGNAT ${item.privateIp}"${disAttr}\n`;
+                            script += `/ip firewall nat add chain=${jumpChain} action=src-nat protocol=${proto} src-address=${item.privateIp}${extraOut} to-addresses=${item.publicIp} to-ports=${item.portRange} comment="CGNAT ${item.privateIp}"${disAttr}\n`;
                             natRulesCount++;
                         });
                     });
@@ -1660,6 +1737,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('blackholeOption').value = 's';
             document.getElementById('blackholeInterface').value = '';
             document.getElementById('jumpChainName').value = 'CGNAT';
+            document.getElementById('chainSequence').value = '0';
+            document.getElementById('fasttrackOption').value = 's';
             document.getElementById('publicInterfaceNat').value = '';
             document.getElementById('searchInput').value = '';
 
