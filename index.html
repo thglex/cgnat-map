@@ -904,8 +904,7 @@
                 const unusedPorts = availablePortsPerIp - (portsPerUser * ratio);
 
                 if (mtkMethod === 'netmap') {
-                    // Intercalated / Striped (matches RouterOS action=netmap & Remontti report)
-                    // group = floor(i / totalPublic), pubIdx = i % totalPublic
+                    // Intercalated distribution across all public IPs per port block
                     for (let i = 0; i < actualPrivateToMap; i++) {
                         const group = Math.floor(i / publicPool.total);
                         const pubIdx = i % publicPool.total;
@@ -987,7 +986,7 @@
                 }
 
             } else {
-                // A10 Networks ACOS Fixed-NAT (validated against debug/ reports)
+                // A10 Networks ACOS Fixed-NAT (dynamic ratio calculated from pools)
                 const a10Method = document.getElementById('a10Method').value;
                 const usersPerNatIp = Math.ceil(privatePool.total / publicPool.total);
                 const portsPerUser = Math.floor(availablePortsPerIp / usersPerNatIp);
