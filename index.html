@@ -156,7 +156,7 @@
                 </div>
                 <div class="min-w-0">
                     <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">CGNAT Map Generator</h1>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Fixed-NAT determinístico · RFC 6598 · Offline / GitHub Pages</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Fixed-NAT determinístico · RFC 6598</p>
                 </div>
             </div>
 
@@ -1777,7 +1777,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
   $('portInput').min = cfg.startPort;
   $('portInput').max = maxPort;
   $('portHint').textContent = '(' + cfg.startPort + '–' + maxPort + ')';
-  $('footLine').textContent = 'Relatório offline gerado em ' + cfg.generatedAt + ' · Pool privado: ' + cfg.labelPrivate + ' · Valide se corresponde às regras ativas no equipamento.';
+  $('footLine').textContent = 'Relatório offline gerado em ' + cfg.generatedAt + ' · Pool privado: ' + cfg.labelPrivate + ' · Origem: https://thglex.github.io/cgnat-map/ · Valide se corresponde às regras ativas no equipamento.';
 
   function render() {
     const count = filteredIndices ? filteredIndices.length : cfg.totalPrivate;
