@@ -1216,9 +1216,9 @@
                 const ruleMode = document.getElementById('mtkRuleMode').value;
                 const protocol = document.getElementById('mtkProtocol').value;
                 const cgnatOpt = document.getElementById('cgnatInterfaceOption').value;
-                const cgnatName = document.getElementById('cgnatInterfaceName').value.trim();
+                const cgnatName = document.getElementById('cgnatInterfaceName').value.trim().replace(/^"+|"+$/g, '');
                 const uplinkOpt = document.getElementById('uplinkOption').value;
-                const uplinkName = document.getElementById('uplinkName').value.trim();
+                const uplinkName = document.getElementById('uplinkName').value.trim().replace(/^"+|"+$/g, '');
                 const ignoreOpt = document.getElementById('ignoreOption').value;
                 const ignoreData = document.getElementById('ignoreData').value.trim();
                 const ignoreNoTrack = document.getElementById('ignoreNoTrack').checked;
@@ -1230,12 +1230,12 @@
 
                 const protos = protocol === 'tcpudp' ? ['tcp', 'udp'] : ['tcp'];
                 const mtkInAttr = (cgnatOpt === 's' && cgnatName)
-                    ? ` in-interface=${cgnatName}`
-                    : (cgnatOpt === 'l' && cgnatName) ? ` in-interface-list=${cgnatName}` : '';
+                    ? ` in-interface="${cgnatName}"`
+                    : (cgnatOpt === 'l' && cgnatName) ? ` in-interface-list="${cgnatName}"` : '';
                 // out-interface / out-interface-list stays strictly on chain=srcnat, never on CGNAT_X sub-chains
                 const srcnatOutAttr = (uplinkOpt === 's' && uplinkName)
-                    ? ` out-interface=${uplinkName}`
-                    : (uplinkOpt === 'l' && uplinkName) ? ` out-interface-list=${uplinkName}` : '';
+                    ? ` out-interface="${uplinkName}"`
+                    : (uplinkOpt === 'l' && uplinkName) ? ` out-interface-list="${uplinkName}"` : '';
 
                 const useGroupedNetmap = (
                     parsedPoolsMeta.method === 'netmap' &&
