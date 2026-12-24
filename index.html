@@ -439,6 +439,42 @@
                     <span id="formErrorText"></span>
                 </div>
 
+                <!-- Live Generation Summary Card (covers basic + advanced options) -->
+                <div id="liveSummaryCard" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="activity" class="w-4 h-4 vendor-accent-text"></i>
+                            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Resumo do que será gerado</span>
+                        </div>
+                        <span id="liveSummaryStatus" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full vendor-badge">Pronto</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
+                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">IPv4 Públicos</p>
+                            <p id="livePubCount" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
+                            <p id="livePubRange" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
+                        </div>
+                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
+                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Assinantes (Inside)</p>
+                            <p id="livePrivCount" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
+                            <p id="livePrivRange" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
+                        </div>
+                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
+                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Portas / Assinante</p>
+                            <p id="livePortsCount" class="text-base font-bold font-mono leading-tight mt-0.5 vendor-accent-text">—</p>
+                            <p id="livePortsMeta" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
+                        </div>
+                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
+                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">1º Intervalo / Regras</p>
+                            <p id="liveFirstPorts" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
+                            <p id="liveRulesEstimate" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
+                        </div>
+                    </div>
+
+                    <div id="liveOptionsChips" class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/80 dark:border-slate-800/80"></div>
+                </div>
+
                 <!-- Action Bar -->
                 <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
                     <button type="button" id="btnReset"
@@ -732,8 +768,12 @@
             document.getElementById('ratioSelect').addEventListener('change', () => {
                 syncInsideCidrToRatio();
                 validateInsideCompatibilityLive();
+                updateLiveSummary();
             });
+            document.getElementById('cgnatForm').addEventListener('input', updateLiveSummary);
+            document.getElementById('cgnatForm').addEventListener('change', updateLiveSummary);
             validateInsideCompatibilityLive();
+            updateLiveSummary();
         });
 
         /* ---- Theme ---- */
@@ -789,6 +829,7 @@
             }
             updateVendorBadge();
             validateInsideCompatibilityLive();
+            updateLiveSummary();
         }
 
         function updateVendorBadge() {
@@ -818,6 +859,7 @@
             if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption' || fieldId === 'rosVersionSelect') {
                 syncDisabledFields();
             }
+            updateLiveSummary();
         }
 
         function setHwOffload(enabled) {
@@ -830,6 +872,7 @@
                     btn.setAttribute('aria-checked', btn.dataset.value === (enabled ? '1' : '0') ? 'true' : 'false');
                 });
             }
+            updateLiveSummary();
         }
 
         function syncDisabledFields() {
@@ -1841,6 +1884,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             syncDisabledFields();
             updateVendorBadge();
             clearInlineError();
+            updateLiveSummary();
             document.getElementById('statsCard').classList.add('hidden');
             document.getElementById('outputSection').classList.add('hidden');
             generatedMapData = [];
@@ -2160,6 +2204,167 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 return;
             }
             clearInlineError();
+        }
+
+        function makeSummaryChip(label, value, highlight = false) {
+            const span = document.createElement('span');
+            span.className = highlight
+                ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold vendor-badge'
+                : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300';
+            span.textContent = `${label}: ${value}`;
+            return span;
+        }
+
+        function updateLiveSummary() {
+            const statusEl = document.getElementById('liveSummaryStatus');
+            const pubCountEl = document.getElementById('livePubCount');
+            const pubRangeEl = document.getElementById('livePubRange');
+            const privCountEl = document.getElementById('livePrivCount');
+            const privRangeEl = document.getElementById('livePrivRange');
+            const portsCountEl = document.getElementById('livePortsCount');
+            const portsMetaEl = document.getElementById('livePortsMeta');
+            const firstPortsEl = document.getElementById('liveFirstPorts');
+            const rulesEstEl = document.getElementById('liveRulesEstimate');
+            const chipsEl = document.getElementById('liveOptionsChips');
+
+            if (!chipsEl) return;
+            chipsEl.innerHTML = '';
+
+            const rawPriv = document.getElementById('privateSubnet').value.trim();
+            const rawPub = document.getElementById('publicSubnet').value.trim();
+            const startPort = parseInt(document.getElementById('startPort').value, 10);
+            const publicPool = rawPub ? parseIpPoolInput(rawPub) : null;
+            let privatePool = rawPriv ? parseIpPoolInput(rawPriv) : null;
+
+            const setStatus = (text, ok) => {
+                statusEl.textContent = text;
+                statusEl.className = ok
+                    ? 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full vendor-badge'
+                    : 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300';
+            };
+
+            if (!publicPool || !privatePool || isNaN(startPort) || startPort < 1 || startPort > 65534) {
+                setStatus('Parâmetro inválido', false);
+                [pubCountEl, privCountEl, portsCountEl, firstPortsEl].forEach(el => { el.textContent = '—'; });
+                [pubRangeEl, privRangeEl, portsMetaEl, rulesEstEl].forEach(el => { el.textContent = '—'; });
+                return;
+            }
+
+            const availPorts = 65536 - startPort;
+
+            if (currentPlatform === 'mikrotik') {
+                const ratio = parseInt(document.getElementById('ratioSelect').value, 10);
+                const ros = document.getElementById('rosVersionSelect').value;
+                const proto = document.getElementById('mtkProtocol').value;
+                const ftOpt = document.getElementById('fasttrackOption').value;
+                const hwOn = ros === 'v7' && document.getElementById('fasttrackHwOffload').checked;
+                const method = document.getElementById('mtkMethod').value;
+                const ruleMode = document.getElementById('mtkRuleMode').value;
+                const lanOpt = document.getElementById('cgnatInterfaceOption').value;
+                const lanName = document.getElementById('cgnatInterfaceName').value.trim().replace(/^"+|"+$/g, '');
+                const wanOpt = document.getElementById('uplinkOption').value;
+                const wanName = document.getElementById('uplinkName').value.trim().replace(/^"+|"+$/g, '');
+                const ignOpt = document.getElementById('ignoreOption').value;
+                const ignData = document.getElementById('ignoreData').value.trim();
+                const ignNoTrack = document.getElementById('ignoreNoTrack').checked;
+                const bhOpt = document.getElementById('blackholeOption').value;
+                const bhIf = document.getElementById('blackholeInterface').value.trim();
+                const chainName = document.getElementById('jumpChainName').value.trim() || 'CGNAT';
+                const chainSeq = Math.max(0, parseInt(document.getElementById('chainSequence').value, 10) || 0);
+
+                const maxPriv = publicPool.total * ratio;
+                const isSingleIp = (privatePool.segments.length === 1 && !rawPriv.includes('/') && !rawPriv.includes('-') && !/\s+to\s+/i.test(rawPriv));
+                const portsPerUser = Math.floor(availPorts / ratio);
+                const unused = availPorts - (portsPerUser * ratio);
+
+                let effectivePriv = privatePool;
+                let compatible = true;
+                if (isSingleIp) {
+                    const startInt = privatePool.segments[0].startInt;
+                    if (startInt + maxPriv - 1 > 0xffffffff) compatible = false;
+                    else {
+                        const endInt = (startInt + maxPriv - 1) >>> 0;
+                        const aligned = isPowerOfTwo(maxPriv) && (startInt % maxPriv === 0);
+                        effectivePriv = {
+                            total: maxPriv,
+                            segments: [{ startInt, endInt, count: maxPriv, isCidr: aligned, maskBits: aligned ? 32 - Math.log2(maxPriv) : null, startIp: intToIp(startInt), endIp: intToIp(endInt) }]
+                        };
+                    }
+                } else if (privatePool.total !== maxPriv) {
+                    compatible = false;
+                }
+
+                setStatus(compatible ? 'Pronto para gerar' : 'Inside incompatível', compatible);
+
+                pubCountEl.textContent = publicPool.total.toLocaleString('pt-BR');
+                pubRangeEl.textContent = `${publicPool.segments[0].startIp} – ${publicPool.segments[publicPool.segments.length - 1].endIp}`;
+                privCountEl.textContent = effectivePriv.total.toLocaleString('pt-BR');
+                privRangeEl.textContent = `${effectivePriv.segments[0].startIp} – ${effectivePriv.segments[effectivePriv.segments.length - 1].endIp}`;
+                portsCountEl.textContent = portsPerUser.toLocaleString('pt-BR');
+                portsMetaEl.textContent = `1:${ratio} · sobra ${unused}/IP`;
+                firstPortsEl.textContent = `${startPort}–${startPort + portsPerUser - 1}`;
+
+                // Estimate total rules generated
+                const protosCount = proto === 'tcpudp' ? 2 : 1;
+                const bhRules = bhOpt === 'n' ? 0 : (bhOpt === 'e' && !bhIf ? 0 : publicPool.segments.filter(s => s.isCidr).length);
+                const ftRules = ftOpt === 's' ? 2 : 0;
+                const ignItems = (ignOpt !== 'n' && ignData) ? ignData.split(',').map(s => s.trim()).filter(Boolean).length : 0;
+                const rawRules = ignNoTrack ? (ignItems * effectivePriv.segments.length * 2) : 0;
+                const natBypass = ignItems * effectivePriv.segments.length * 2;
+                const useGrouped = (method === 'netmap' && ruleMode === 'netmap' && canUseNetmapGrouping(effectivePriv, publicPool));
+                let natCore = 0;
+                let chainsText = chainName;
+                if (useGrouped) {
+                    const pubSeg = publicPool.segments[0];
+                    const groupCount = Math.ceil(effectivePriv.total / pubSeg.count);
+                    const p24Set = new Set();
+                    if (pubSeg.maskBits > 24 && effectivePriv.total >= 256) {
+                        for (let g = 0; g < groupCount; g++) {
+                            p24Set.add(((effectivePriv.segments[0].startInt + g * pubSeg.count) & 0xffffff00) >>> 0);
+                        }
+                    }
+                    natCore = p24Set.size + groupCount + (groupCount * (protosCount + 1));
+                    chainsText = `${chainName}_${chainSeq}..${chainSeq + groupCount - 1}`;
+                } else {
+                    natCore = effectivePriv.segments.length + (effectivePriv.total * protosCount);
+                }
+                const totalRules = bhRules + ftRules + rawRules + natBypass + natCore;
+                rulesEstEl.textContent = `~${totalRules.toLocaleString('pt-BR')} regras totais`;
+
+                // Chips covering ALL basic + advanced options
+                chipsEl.appendChild(makeSummaryChip('ROS', ros === 'v7' ? 'v7 (slash)' : 'v6', true));
+                chipsEl.appendChild(makeSummaryChip('Proto', proto === 'tcpudp' ? 'TCP+UDP' : 'TCP'));
+                chipsEl.appendChild(makeSummaryChip('FastTrack', ftOpt === 's' ? (hwOn ? 'Ativo + hw-offload' : 'Ativo (sem hw-offload)') : 'Inativo'));
+                chipsEl.appendChild(makeSummaryChip('Regras', useGrouped ? 'netmap hierárquico' : (method === 'sequential' ? 'src-nat (legado)' : 'src-nat individual')));
+                chipsEl.appendChild(makeSummaryChip('Chains', chainsText));
+                chipsEl.appendChild(makeSummaryChip('WAN (srcnat)', wanOpt === 'n' ? 'Qualquer' : `${wanOpt === 'l' ? 'list' : 'if'}="${wanName || '—'}"`));
+                chipsEl.appendChild(makeSummaryChip('LAN', lanOpt === 'n' ? 'Qualquer' : `${lanOpt === 'l' ? 'list' : 'if'}="${lanName || '—'}"`));
+                chipsEl.appendChild(makeSummaryChip('Bypass', ignOpt === 'n' ? 'Não' : `${ignOpt === 'l' ? 'Addr-List' : 'Prefixo'} (${ignNoTrack ? 'notrack+accept' : 'accept'})`));
+                chipsEl.appendChild(makeSummaryChip('Blackhole', bhOpt === 'n' ? 'Não' : (bhOpt === 's' ? 'blackhole (disabled=no)' : (bhOpt === 'i' ? 'unreachable' : `gw=${bhIf || '—'}`))));
+            } else {
+                const a10Method = document.getElementById('a10Method').value;
+                const insideName = document.getElementById('a10InsideListName').value.trim() || 'Inside_Pool01';
+                const natName = document.getElementById('a10NatListName').value.trim() || 'Public_Pool01';
+                const usersPerNat = Math.ceil(privatePool.total / publicPool.total);
+                const portsPerUser = Math.floor(availPorts / usersPerNat);
+                const unused = availPorts - (portsPerUser * usersPerNat);
+
+                setStatus(portsPerUser >= 1 ? 'Pronto para gerar' : 'Pool insuficiente', portsPerUser >= 1);
+
+                pubCountEl.textContent = publicPool.total.toLocaleString('pt-BR');
+                pubRangeEl.textContent = `${publicPool.segments[0].startIp} – ${publicPool.segments[publicPool.segments.length - 1].endIp}`;
+                privCountEl.textContent = privatePool.total.toLocaleString('pt-BR');
+                privRangeEl.textContent = `${privatePool.segments[0].startIp} – ${privatePool.segments[privatePool.segments.length - 1].endIp}`;
+                portsCountEl.textContent = portsPerUser >= 1 ? portsPerUser.toLocaleString('pt-BR') : '0';
+                portsMetaEl.textContent = `1:${usersPerNat} · sobra ${Math.max(0, unused)}/IP`;
+                firstPortsEl.textContent = portsPerUser >= 1 ? `${startPort}–${startPort + portsPerUser - 1}` : '—';
+                rulesEstEl.textContent = '1 bloco cgnv6 fixed-nat';
+
+                chipsEl.appendChild(makeSummaryChip('ACOS', a10Method, true));
+                chipsEl.appendChild(makeSummaryChip('Inside List', insideName));
+                chipsEl.appendChild(makeSummaryChip('NAT List', natName));
+                chipsEl.appendChild(makeSummaryChip('Porta Inicial', String(startPort)));
+            }
         }
 
         function showInlineError(msg) {
