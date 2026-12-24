@@ -422,21 +422,23 @@
                             </label>
                         </div>
 
-                        <!-- Blackhole Route -->
-                        <div class="mtk-field">
-                            <label for="blackholeOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Rota de Blackhole (Bloco Público)
-                            </label>
-                            <div class="grid grid-cols-3 gap-1">
-                                <select id="blackholeOption" onchange="syncDisabledFields()" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
-                                    <option value="s" selected>Blackhole</option>
-                                    <option value="i">Unreach.</option>
-                                    <option value="e">Gateway</option>
-                                    <option value="n">Não</option>
-                                </select>
-                                <input type="text" id="blackholeInterface" placeholder="null0 / GW" disabled
-                                       class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                        <!-- Public Block Treatment (Blackhole / Loopback) -->
+                        <div class="mtk-field lg:col-span-2">
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tratamento do Bloco Público (Blackhole / Loopback)</span>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <input type="hidden" id="blackholeOption" value="s">
+                                <div class="seg-group sm:col-span-2" role="radiogroup" aria-label="Tratamento do Bloco Público" data-seg-for="blackholeOption">
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="s" onclick="setSegmented('blackholeOption', 's')">Prefixo</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="32" onclick="setSegmented('blackholeOption', '32')">/32</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="e" onclick="setSegmented('blackholeOption', 'e')">Loopback</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="n" onclick="setSegmented('blackholeOption', 'n')">Não</button>
+                                </div>
+                                <input type="text" id="blackholeInterface" value="lo" placeholder="Ex: lo" disabled
+                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                             </div>
+                            <p id="blackholeHelp" class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                1 rota <code>blackhole</code> (<code>disabled=no</code>) por prefixo público para evitar loop de roteamento.
+                            </p>
                         </div>
 
                         <!-- Jump Chain Name -->
@@ -863,7 +865,7 @@
                     }
                 }
             }
-            if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption' || fieldId === 'rosVersionSelect') {
+            if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption' || fieldId === 'rosVersionSelect' || fieldId === 'blackholeOption') {
                 syncDisabledFields();
             }
             updateLiveSummary();
@@ -901,7 +903,15 @@
             document.getElementById('ignoreNoTrack').disabled = ignDisabled;
             const warnEl = document.getElementById('bypassPrefixWarning');
             if (warnEl) warnEl.classList.toggle('hidden', !(ignOpt === 's' && ignDataEl.value.includes(',')));
-            document.getElementById('blackholeInterface').disabled = document.getElementById('blackholeOption').value !== 'e';
+            const bhOpt = document.getElementById('blackholeOption').value;
+            document.getElementById('blackholeInterface').disabled = bhOpt !== 'e';
+            const bhHelp = document.getElementById('blackholeHelp');
+            if (bhHelp) {
+                if (bhOpt === 's') bhHelp.innerHTML = '1 rota <code>blackhole</code> (<code>disabled=no</code>) por prefixo público para evitar loop de roteamento.';
+                else if (bhOpt === '32') bhHelp.innerHTML = '1 rota <code>blackhole</code> <code>/32</code> por IP público (útil para manipulação granular).';
+                else if (bhOpt === 'e') bhHelp.innerHTML = 'Atribui cada IP <code>/32</code> via <code>/ip/address/add</code> na interface de loopback (padrão: <code>lo</code>). Feche o firewall <code>input</code>.';
+                else bhHelp.textContent = 'Não gera rota blackhole nem endereço em loopback.';
+            }
             const ftDisabled = document.getElementById('fasttrackOption').value === 'n';
             const isV7 = document.getElementById('rosVersionSelect').value === 'v7';
             const hwDisabled = ftDisabled || !isV7;
@@ -1309,7 +1319,8 @@
                 const ignoreListQuoted = /\s/.test(ignoreListNameRaw) ? `"${ignoreListNameRaw}"` : ignoreListNameRaw;
                 const ignoreNoTrack = document.getElementById('ignoreNoTrack').checked;
                 const blackholeOpt = document.getElementById('blackholeOption').value;
-                const blackholeIf = document.getElementById('blackholeInterface').value.trim();
+                const blackholeIfRaw = document.getElementById('blackholeInterface').value.trim().replace(/^"+|"+$/g, '') || 'lo';
+                const blackholeIfQuoted = `"${blackholeIfRaw}"`;
                 const jumpChain = document.getElementById('jumpChainName').value.trim() || 'CGNAT';
                 const chainSeqStart = Math.max(0, parseInt(document.getElementById('chainSequence').value, 10) || 0);
                 const fasttrackOpt = document.getElementById('fasttrackOption').value;
@@ -1340,7 +1351,11 @@
                     : (ignoreOpt === 'l'
                         ? `Addr-List ${ignoreListQuoted} (${ignoreNoTrack ? 'notrack+accept' : 'accept'})`
                         : `Prefixo ${ignoreData || '-'} (${ignoreNoTrack ? 'notrack+accept' : 'accept'})`);
-                const hdrBh = blackholeOpt === 'n' ? 'Nao' : (blackholeOpt === 's' ? 'blackhole (disabled=no)' : (blackholeOpt === 'i' ? 'unreachable (disabled=no)' : `gateway=${blackholeIf || '-'}`));
+                const hdrBh = blackholeOpt === 'n'
+                    ? 'Nao'
+                    : (blackholeOpt === 's'
+                        ? 'blackhole prefixo (disabled=no)'
+                        : (blackholeOpt === '32' ? 'blackhole /32 (disabled=no)' : `loopback ${blackholeIfQuoted}`));
                 const hdrChains = useGroupedNetmap
                     ? `${jumpChain}_${chainSeqStart}..${chainSeqStart + Math.ceil(parsedPoolsMeta.totalPrivate / parsedPoolsMeta.publicSegments[0].count) - 1}`
                     : jumpChain;
@@ -1359,27 +1374,37 @@
 
                 // RouterOS v7 uses slash-delimited command paths; v6 uses space-delimited paths
                 const cmd = rosVersion === 'v7'
-                    ? { route: '/ip/route/add', addrList: '/ip/firewall/address-list/add', filter: '/ip/firewall/filter/add', raw: '/ip/firewall/raw/add', nat: '/ip/firewall/nat/add' }
-                    : { route: '/ip route add', addrList: '/ip firewall address-list add', filter: '/ip firewall filter add', raw: '/ip firewall raw add', nat: '/ip firewall nat add' };
+                    ? { route: '/ip/route/add', address: '/ip/address/add', addrList: '/ip/firewall/address-list/add', filter: '/ip/firewall/filter/add', raw: '/ip/firewall/raw/add', nat: '/ip/firewall/nat/add' }
+                    : { route: '/ip route add', address: '/ip address add', addrList: '/ip firewall address-list add', filter: '/ip firewall filter add', raw: '/ip firewall raw add', nat: '/ip firewall nat add' };
 
-                // 1. Blackhole routes (RouterOS v6 vs v7 syntax)
-                if (blackholeOpt !== 'n') {
+                // 1. Public block treatment (Blackhole prefix / Blackhole /32 / Loopback address)
+                if (blackholeOpt === 's' || blackholeOpt === '32') {
                     script += `# BLACKHOLE\n`;
                     parsedPoolsMeta.publicSegments.forEach(seg => {
-                        if (!seg.isCidr) {
-                            script += `# AVISO: Range ${seg.raw} nao e CIDR valido para /ip route; ajuste manualmente.\n`;
-                            return;
-                        }
                         if (blackholeOpt === 's') {
+                            if (!seg.isCidr) {
+                                script += `# AVISO: Range ${seg.raw} nao e CIDR valido para /ip route; ajuste manualmente.\n`;
+                                return;
+                            }
                             script += rosVersion === 'v7'
                                 ? `${cmd.route} blackhole comment=CGNAT_BLACKHOLE disabled=no dst-address=${seg.raw}\n`
                                 : `${cmd.route} type=blackhole distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_BLACKHOLE\n`;
-                        } else if (blackholeOpt === 'i') {
-                            script += rosVersion === 'v7'
-                                ? `${cmd.route} blackhole comment=CGNAT_BLACKHOLE disabled=no dst-address=${seg.raw}\n`
-                                : `${cmd.route} type=unreachable distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_UNREACHABLE\n`;
-                        } else if (blackholeOpt === 'e' && blackholeIf) {
-                            script += `${cmd.route} dst-address=${seg.raw} gateway=${blackholeIf} disabled=no comment=CGNAT_NULL_ROUTE\n`;
+                        } else {
+                            for (let offset = 0; offset < seg.count; offset++) {
+                                const ip = intToIp((seg.startInt + offset) >>> 0);
+                                script += rosVersion === 'v7'
+                                    ? `${cmd.route} blackhole comment=CGNAT_BLACKHOLE disabled=no dst-address=${ip}/32\n`
+                                    : `${cmd.route} type=blackhole distance=254 dst-address=${ip}/32 disabled=no comment=CGNAT_BLACKHOLE\n`;
+                            }
+                        }
+                    });
+                    script += `\n`;
+                } else if (blackholeOpt === 'e') {
+                    script += `# LOOPBACK\n`;
+                    parsedPoolsMeta.publicSegments.forEach(seg => {
+                        for (let offset = 0; offset < seg.count; offset++) {
+                            const ip = intToIp((seg.startInt + offset) >>> 0);
+                            script += `${cmd.address} address=${ip}/32 interface=${blackholeIfQuoted} comment=CGNAT_LOOPBACK\n`;
                         }
                     });
                     script += `\n`;
@@ -1934,8 +1959,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('ignoreListName').value = 'CGNAT_BYPASS';
             document.getElementById('ignoreData').value = '10.0.0.0/8';
             document.getElementById('ignoreNoTrack').checked = true;
-            document.getElementById('blackholeOption').value = 's';
-            document.getElementById('blackholeInterface').value = '';
+            setSegmented('blackholeOption', 's');
+            document.getElementById('blackholeInterface').value = 'lo';
             document.getElementById('jumpChainName').value = 'CGNAT';
             document.getElementById('chainSequence').value = '0';
             setSegmented('fasttrackOption', 's');
@@ -2357,7 +2382,9 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 setStatus(compatible ? 'Pronto' : 'Incompatível', compatible);
 
                 const protosCount = proto === 'tcpudp' ? 2 : 1;
-                const bhRules = bhOpt === 'n' ? 0 : (bhOpt === 'e' && !bhIf ? 0 : publicPool.segments.filter(s => s.isCidr).length);
+                const bhRules = bhOpt === 'n'
+                    ? 0
+                    : (bhOpt === 's' ? publicPool.segments.filter(s => s.isCidr).length : publicPool.total);
                 const ftRules = ftOpt === 's' ? 2 : 0;
                 const ignItems = (ignOpt !== 'n' && ignData) ? ignData.split(',').map(s => s.trim()).filter(Boolean).length : 0;
                 const addrListRules = ignOpt === 'l' ? ignItems : 0;
@@ -2398,7 +2425,12 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                         ? `${ignListNm}${ignItems ? ` (${ignItems})` : ''} · ${ignNoTrack ? 'notrack+' : ''}accept`
                         : `${ignItems > 1 ? '⚠ 1 prefixo' : (ignData || '—')} · ${ignNoTrack ? 'notrack+' : ''}accept`);
                 listEl.appendChild(makeSummaryRow('LAN / Bypass', `${lanOpt === 'n' ? 'Qualquer' : `"${lanName || '—'}"`} · ${ignSummary}`));
-                listEl.appendChild(makeSummaryRow('Blackhole', bhOpt === 'n' ? 'Não' : (bhOpt === 's' ? 'blackhole (disabled=no)' : (bhOpt === 'i' ? 'unreachable' : `gw=${bhIf || '—'}`))));
+                const bhLabel = bhOpt === 'n'
+                    ? 'Não'
+                    : (bhOpt === 's'
+                        ? 'blackhole prefixo (disabled=no)'
+                        : (bhOpt === '32' ? `blackhole /32 (${publicPool.total})` : `loopback "${bhIf || 'lo'}" (${publicPool.total})`));
+                listEl.appendChild(makeSummaryRow('Bloco Público', bhLabel));
             } else {
                 const a10Method = document.getElementById('a10Method').value;
                 const insideName = document.getElementById('a10InsideListName').value.trim() || 'Inside_Pool01';
