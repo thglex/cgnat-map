@@ -1300,7 +1300,14 @@
 
                 scriptTitleInfo.textContent = `Script MikroTik RouterOS (${rosVersion.toUpperCase()})`;
 
-                let script = ``;
+                let script = `# ========================================================\n`;
+                script += `# CGNAT DETERMINISTICO - MIKROTIK ROUTEROS (${rosVersion.toUpperCase()})\n`;
+                script += `# Metodo: ${parsedPoolsMeta.method} | Regras: ${useGroupedNetmap ? 'netmap hierarquico' : 'src-nat individual'}\n`;
+                script += `# Assinantes: ${parsedPoolsMeta.totalPrivate} | IPs Publicos: ${parsedPoolsMeta.totalPublic}\n`;
+                script += `# Proporcao: 1:${parsedPoolsMeta.usersPerNatIp} | Portas/cliente: ${parsedPoolsMeta.portsPerUser} (inicio ${parsedPoolsMeta.startPort})\n`;
+                script += `# Protocolos: ${protocol === 'tcpudp' ? 'TCP/UDP' : 'TCP'}\n`;
+                script += `# Gerado em: ${new Date().toLocaleString('pt-BR')}\n`;
+                script += `# ========================================================\n\n`;
 
                 // RouterOS v7 uses slash-delimited command paths; v6 uses space-delimited paths
                 const cmd = rosVersion === 'v7'
