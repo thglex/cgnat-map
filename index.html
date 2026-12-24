@@ -1300,12 +1300,25 @@
 
                 scriptTitleInfo.textContent = `Script MikroTik RouterOS (${rosVersion.toUpperCase()})`;
 
+                const hdrHw = (rosVersion === 'v7' && document.getElementById('fasttrackHwOffload').checked) ? ' + hw-offload=yes' : '';
+                const hdrFt = fasttrackOpt === 's' ? `Ativo${hdrHw}` : 'Inativo';
+                const hdrWan = uplinkOpt === 'n' ? 'Qualquer' : `${uplinkOpt === 'l' ? 'out-interface-list' : 'out-interface'}="${uplinkName || '-'}"`;
+                const hdrLan = cgnatOpt === 'n' ? 'Qualquer' : `${cgnatOpt === 'l' ? 'in-interface-list' : 'in-interface'}="${cgnatName || '-'}"`;
+                const hdrBypass = ignoreOpt === 'n' ? 'Nao' : `${ignoreOpt === 'l' ? 'Addr-List' : 'Prefixo'} (${ignoreNoTrack ? 'notrack+accept' : 'accept'})`;
+                const hdrBh = blackholeOpt === 'n' ? 'Nao' : (blackholeOpt === 's' ? 'blackhole (disabled=no)' : (blackholeOpt === 'i' ? 'unreachable (disabled=no)' : `gateway=${blackholeIf || '-'}`));
+                const hdrChains = useGroupedNetmap
+                    ? `${jumpChain}_${chainSeqStart}..${chainSeqStart + Math.ceil(parsedPoolsMeta.totalPrivate / parsedPoolsMeta.publicSegments[0].count) - 1}`
+                    : jumpChain;
+
                 let script = `# ========================================================\n`;
                 script += `# CGNAT DETERMINISTICO - MIKROTIK ROUTEROS (${rosVersion.toUpperCase()})\n`;
                 script += `# Metodo: ${parsedPoolsMeta.method} | Regras: ${useGroupedNetmap ? 'netmap hierarquico' : 'src-nat individual'}\n`;
                 script += `# Assinantes: ${parsedPoolsMeta.totalPrivate} | IPs Publicos: ${parsedPoolsMeta.totalPublic}\n`;
                 script += `# Proporcao: 1:${parsedPoolsMeta.usersPerNatIp} | Portas/cliente: ${parsedPoolsMeta.portsPerUser} (inicio ${parsedPoolsMeta.startPort})\n`;
-                script += `# Protocolos: ${protocol === 'tcpudp' ? 'TCP/UDP' : 'TCP'}\n`;
+                script += `# Protocolos: ${protocol === 'tcpudp' ? 'TCP/UDP' : 'TCP'} | Chains: ${hdrChains}\n`;
+                script += `# FastTrack: ${hdrFt} | Blackhole: ${hdrBh}\n`;
+                script += `# WAN (srcnat): ${hdrWan} | LAN: ${hdrLan}\n`;
+                script += `# Bypass: ${hdrBypass}\n`;
                 script += `# Gerado em: ${new Date().toLocaleString('pt-BR')}\n`;
                 script += `# ========================================================\n\n`;
 
