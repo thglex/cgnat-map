@@ -383,10 +383,11 @@
                         <!-- Out-Interface per NAT rule -->
                         <div class="mtk-field">
                             <label for="publicInterfaceNat" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Out-Interface nas Regras NAT
+                                Out-Interface Fallback (srcnat)
                             </label>
                             <input type="text" id="publicInterfaceNat" placeholder="ether1-WAN (opcional)"
                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                            <p class="text-[10px] text-slate-500 mt-1">Aplicada somente na chain=srcnat (ignora se WAN já definida).</p>
                         </div>
 
                         <!-- A10 Inside IP-List Name -->
@@ -1155,7 +1156,8 @@
                 const mtkOutAttr = (uplinkOpt === 's' && uplinkName)
                     ? ` out-interface=${uplinkName}`
                     : (uplinkOpt === 'l' && uplinkName) ? ` out-interface-list=${uplinkName}` : '';
-                const extraOut = publicIfNat ? ` out-interface=${publicIfNat}` : '';
+                // out-interface / out-interface-list must stay on chain=srcnat, not on CGNAT_X sub-chains
+                const srcnatOutAttr = mtkOutAttr || (publicIfNat ? ` out-interface=${publicIfNat}` : '');
 
                 const useGroupedNetmap = (
                     parsedPoolsMeta.method === 'netmap' &&
@@ -1278,7 +1280,7 @@
                         }
 
                         slash24Map.forEach(entry => {
-                            script += `${cmd.nat} chain=srcnat src-address=${entry.cidr}${mtkInAttr}${mtkOutAttr} action=jump jump-target=${entry.chain}\n`;
+                            script += `${cmd.nat} chain=srcnat src-address=${entry.cidr}${mtkInAttr}${srcnatOutAttr} action=jump jump-target=${entry.chain}\n`;
                             natRulesCount++;
                         });
                         script += `\n`;
@@ -1298,7 +1300,7 @@
                             const grpStartInt = (privSeg.startInt + (g * pubSeg.count)) >>> 0;
                             const grpCidr = `${intToIp(grpStartInt)}/${groupMask}`;
                             const subChain = `${jumpChain}_${chainSeqStart + g}`;
-                            script += `${cmd.nat} chain=srcnat src-address=${grpCidr}${mtkInAttr}${mtkOutAttr} action=jump jump-target=${subChain}\n`;
+                            script += `${cmd.nat} chain=srcnat src-address=${grpCidr}${mtkInAttr}${srcnatOutAttr} action=jump jump-target=${subChain}\n`;
                             natRulesCount++;
                         }
                         script += `\n`;
@@ -1314,17 +1316,17 @@
                         const portRange = `${pStart}-${pEnd}`;
 
                         protos.forEach(proto => {
-                            script += `${cmd.nat} action=netmap chain=${subChain} protocol=${proto} src-address=${grpCidr}${extraOut} to-addresses=${pubSeg.raw} to-ports=${portRange}${disAttr}\n`;
+                            script += `${cmd.nat} action=netmap chain=${subChain} protocol=${proto} src-address=${grpCidr} to-addresses=${pubSeg.raw} to-ports=${portRange}${disAttr}\n`;
                             natRulesCount++;
                         });
-                        script += `${cmd.nat} action=netmap chain=${subChain} src-address=${grpCidr}${extraOut} to-addresses=${pubSeg.raw}${disAttr}\n`;
+                        script += `${cmd.nat} action=netmap chain=${subChain} src-address=${grpCidr} to-addresses=${pubSeg.raw}${disAttr}\n`;
                         natRulesCount++;
                     }
                     scriptDesc.textContent = `* Estrutura hierárquica jump + netmap (${natRulesCount} regras NAT, ${groupCount} blocos /${groupMask}) para RouterOS ${rosVersion.toUpperCase()}.`;
                 } else {
                     parsedPoolsMeta.privateSegments.forEach(seg => {
                         const srcAttr = seg.isCidr ? `src-address=${seg.raw}` : `src-address=${seg.startIp}-${seg.endIp}`;
-                        script += `${cmd.nat} chain=srcnat action=jump jump-target=${jumpChain} ${srcAttr}${mtkInAttr}${mtkOutAttr} comment="CGNAT_JUMP_${jumpChain}"\n`;
+                        script += `${cmd.nat} chain=srcnat action=jump jump-target=${jumpChain} ${srcAttr}${mtkInAttr}${srcnatOutAttr} comment="CGNAT_JUMP_${jumpChain}"\n`;
                         natRulesCount++;
                     });
                     script += `\n`;
@@ -1333,7 +1335,7 @@
                     }
                     generatedMapData.forEach(item => {
                         protos.forEach(proto => {
-                            script += `${cmd.nat} chain=${jumpChain} action=src-nat protocol=${proto} src-address=${item.privateIp}${extraOut} to-addresses=${item.publicIp} to-ports=${item.portRange} comment="CGNAT ${item.privateIp}"${disAttr}\n`;
+                            script += `${cmd.nat} chain=${jumpChain} action=src-nat protocol=${proto} src-address=${item.privateIp} to-addresses=${item.publicIp} to-ports=${item.portRange} comment="CGNAT ${item.privateIp}"${disAttr}\n`;
                             natRulesCount++;
                         });
                     });
