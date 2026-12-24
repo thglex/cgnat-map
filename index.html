@@ -725,6 +725,12 @@
 
             setPlatform('mikrotik');
             syncDisabledFields();
+
+            ['privateSubnet', 'publicSubnet'].forEach(id => {
+                document.getElementById(id).addEventListener('input', validateInsideCompatibilityLive);
+            });
+            document.getElementById('ratioSelect').addEventListener('change', validateInsideCompatibilityLive);
+            validateInsideCompatibilityLive();
         });
 
         /* ---- Theme ---- */
@@ -779,6 +785,7 @@
                 document.getElementById('scriptExtLabel').textContent = '.txt';
             }
             updateVendorBadge();
+            validateInsideCompatibilityLive();
         }
 
         function updateVendorBadge() {
@@ -2077,16 +2084,76 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             lucide.createIcons();
         }
 
+        function setPrivateInputInvalid(isInvalid) {
+            const el = document.getElementById('privateSubnet');
+            if (!el) return;
+            el.classList.toggle('border-rose-500', isInvalid);
+            el.classList.toggle('dark:border-rose-500', isInvalid);
+            el.classList.toggle('border-slate-300', !isInvalid);
+            el.classList.toggle('dark:border-slate-700', !isInvalid);
+        }
+
+        function validateInsideCompatibilityLive() {
+            if (currentPlatform !== 'mikrotik') {
+                clearInlineError();
+                return;
+            }
+            const rawPriv = document.getElementById('privateSubnet').value.trim();
+            const rawPub = document.getElementById('publicSubnet').value.trim();
+            const ratio = parseInt(document.getElementById('ratioSelect').value, 10);
+
+            if (!rawPriv) {
+                clearInlineError();
+                return;
+            }
+            const privatePool = parseIpPoolInput(rawPriv);
+            if (!privatePool) {
+                showInlineError('Rede Privada CGNAT (Inside) inválida! Informe um IP inicial (ex.: 100.64.0.0), CIDR (ex.: 100.64.0.0/22) ou range.');
+                return;
+            }
+            if (!rawPub) {
+                clearInlineError();
+                return;
+            }
+            const publicPool = parseIpPoolInput(rawPub);
+            if (!publicPool) {
+                clearInlineError();
+                return;
+            }
+
+            const maxPrivatesSupported = publicPool.total * ratio;
+            const isSingleStartIp = (privatePool.segments.length === 1 && !rawPriv.includes('/') && !rawPriv.includes('-') && !/\s+to\s+/i.test(rawPriv));
+
+            if (isSingleStartIp) {
+                const startInt = privatePool.segments[0].startInt;
+                if (startInt + maxPrivatesSupported - 1 > 0xffffffff) {
+                    showInlineError(`IP inicial ${rawPriv} não possui ${maxPrivatesSupported.toLocaleString('pt-BR')} endereços IPv4 disponíveis até 255.255.255.255.`);
+                    return;
+                }
+                clearInlineError();
+                return;
+            }
+
+            if (privatePool.total !== maxPrivatesSupported) {
+                const expectedMask = isPowerOfTwo(maxPrivatesSupported) ? ` (/${32 - Math.log2(maxPrivatesSupported)})` : '';
+                showInlineError(`Bloco Inside incompatível com o bloco público: informado ${privatePool.total.toLocaleString('pt-BR')} IPs, mas ${publicPool.total.toLocaleString('pt-BR')} IP(s) público(s) × ${ratio} clientes/IP exige exatamente ${maxPrivatesSupported.toLocaleString('pt-BR')} IPs${expectedMask}. Ajuste o CIDR/range ou informe apenas o IP inicial.`);
+                return;
+            }
+            clearInlineError();
+        }
+
         function showInlineError(msg) {
             const banner = document.getElementById('formErrorBanner');
             document.getElementById('formErrorText').textContent = msg;
             banner.classList.remove('hidden');
+            setPrivateInputInvalid(true);
             lucide.createIcons();
         }
 
         function clearInlineError() {
             const banner = document.getElementById('formErrorBanner');
             if (banner) banner.classList.add('hidden');
+            setPrivateInputInvalid(false);
         }
 
         function showToast(message, iconName = 'check-circle', iconColorClass = 'text-emerald-400') {
