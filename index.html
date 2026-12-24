@@ -399,16 +399,23 @@
                         <!-- Bypass Local Subnets -->
                         <div class="mtk-field lg:col-span-2">
                             <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bypass de Tráfego Local</span>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <input type="hidden" id="ignoreOption" value="n">
                                 <div class="seg-group" role="radiogroup" aria-label="Bypass de Tráfego Local" data-seg-for="ignoreOption">
                                     <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('ignoreOption', 'n')">Não</button>
                                     <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('ignoreOption', 's')">Prefixo</button>
                                     <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('ignoreOption', 'l')">Addr-List</button>
                                 </div>
-                                <input type="text" id="ignoreData" value="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16" placeholder="10.0.0.0/8 ou LISTA" disabled
-                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                                <div id="ignoreListNameWrap" class="hidden">
+                                    <input type="text" id="ignoreListName" value="CGNAT_BYPASS" placeholder="Nome da lista (CGNAT_BYPASS)"
+                                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                                </div>
+                                <input type="text" id="ignoreData" value="10.0.0.0/8" placeholder="Ex: 10.0.0.0/8 (1 prefixo)" disabled
+                                       class="sm:col-span-2 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                             </div>
+                            <p id="bypassPrefixWarning" class="hidden mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+                                ⚠ No modo <strong>Prefixo</strong> informe apenas 1 rede. Para múltiplos prefixos, selecione <strong>Addr-List</strong>.
+                            </p>
                             <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
                                 <input type="checkbox" id="ignoreNoTrack" checked class="rounded border-slate-300 dark:border-slate-600">
                                 Gerar regra <code>notrack</code> em <code>/ip/firewall/raw</code> (padrão)
@@ -753,8 +760,14 @@
                 validateInsideCompatibilityLive();
                 updateLiveSummary();
             });
-            document.getElementById('cgnatForm').addEventListener('input', updateLiveSummary);
-            document.getElementById('cgnatForm').addEventListener('change', updateLiveSummary);
+            document.getElementById('cgnatForm').addEventListener('input', () => {
+                syncDisabledFields();
+                updateLiveSummary();
+            });
+            document.getElementById('cgnatForm').addEventListener('change', () => {
+                syncDisabledFields();
+                updateLiveSummary();
+            });
             validateInsideCompatibilityLive();
             updateLiveSummary();
         });
@@ -861,9 +874,22 @@
         function syncDisabledFields() {
             document.getElementById('cgnatInterfaceName').disabled = document.getElementById('cgnatInterfaceOption').value === 'n';
             document.getElementById('uplinkName').disabled = document.getElementById('uplinkOption').value === 'n';
-            const ignDisabled = document.getElementById('ignoreOption').value === 'n';
-            document.getElementById('ignoreData').disabled = ignDisabled;
+            const ignOpt = document.getElementById('ignoreOption').value;
+            const ignDisabled = ignOpt === 'n';
+            const isAddrList = ignOpt === 'l';
+            const ignDataEl = document.getElementById('ignoreData');
+            const ignListWrap = document.getElementById('ignoreListNameWrap');
+            const ignListNameEl = document.getElementById('ignoreListName');
+            ignDataEl.disabled = ignDisabled;
+            ignListNameEl.disabled = !isAddrList;
+            ignListWrap.classList.toggle('hidden', !isAddrList);
+            ignDataEl.classList.toggle('sm:col-span-2', !isAddrList);
+            ignDataEl.placeholder = isAddrList
+                ? '10.0.0.0/8, 172.16.0.0/12 (opcional)'
+                : 'Ex: 10.0.0.0/8 (apenas 1 prefixo)';
             document.getElementById('ignoreNoTrack').disabled = ignDisabled;
+            const warnEl = document.getElementById('bypassPrefixWarning');
+            if (warnEl) warnEl.classList.toggle('hidden', !(ignOpt === 's' && ignDataEl.value.includes(',')));
             document.getElementById('blackholeInterface').disabled = document.getElementById('blackholeOption').value !== 'e';
             const ftDisabled = document.getElementById('fasttrackOption').value === 'n';
             const isV7 = document.getElementById('rosVersionSelect').value === 'v7';
@@ -1024,6 +1050,15 @@
 
                 if (portsPerUser < 1) {
                     showToast('Porta inicial alta demais para a proporção selecionada.', 'alert-circle', 'text-amber-400');
+                    return;
+                }
+
+                const ignoreOptCheck = document.getElementById('ignoreOption').value;
+                const ignoreDataCheck = document.getElementById('ignoreData').value.trim();
+                if (ignoreOptCheck === 's' && ignoreDataCheck.includes(',')) {
+                    const msg = 'No modo Bypass "Prefixo" informe apenas 1 rede. Para múltiplos prefixos, selecione "Addr-List".';
+                    showInlineError(msg);
+                    showToast('Use Addr-List para múltiplos prefixos de bypass.', 'alert-triangle', 'text-amber-400');
                     return;
                 }
 
@@ -1259,6 +1294,8 @@
                 const uplinkName = document.getElementById('uplinkName').value.trim().replace(/^"+|"+$/g, '');
                 const ignoreOpt = document.getElementById('ignoreOption').value;
                 const ignoreData = document.getElementById('ignoreData').value.trim();
+                const ignoreListNameRaw = document.getElementById('ignoreListName').value.trim().replace(/^"+|"+$/g, '') || 'CGNAT_BYPASS';
+                const ignoreListQuoted = /\s/.test(ignoreListNameRaw) ? `"${ignoreListNameRaw}"` : ignoreListNameRaw;
                 const ignoreNoTrack = document.getElementById('ignoreNoTrack').checked;
                 const blackholeOpt = document.getElementById('blackholeOption').value;
                 const blackholeIf = document.getElementById('blackholeInterface').value.trim();
@@ -1287,7 +1324,11 @@
                 const hdrFt = fasttrackOpt === 's' ? `Ativo${hdrHw}` : 'Inativo';
                 const hdrWan = uplinkOpt === 'n' ? 'Qualquer' : `${uplinkOpt === 'l' ? 'out-interface-list' : 'out-interface'}="${uplinkName || '-'}"`;
                 const hdrLan = cgnatOpt === 'n' ? 'Qualquer' : `${cgnatOpt === 'l' ? 'in-interface-list' : 'in-interface'}="${cgnatName || '-'}"`;
-                const hdrBypass = ignoreOpt === 'n' ? 'Nao' : `${ignoreOpt === 'l' ? 'Addr-List' : 'Prefixo'} (${ignoreNoTrack ? 'notrack+accept' : 'accept'})`;
+                const hdrBypass = ignoreOpt === 'n'
+                    ? 'Nao'
+                    : (ignoreOpt === 'l'
+                        ? `Addr-List ${ignoreListQuoted} (${ignoreNoTrack ? 'notrack+accept' : 'accept'})`
+                        : `Prefixo ${ignoreData || '-'} (${ignoreNoTrack ? 'notrack+accept' : 'accept'})`);
                 const hdrBh = blackholeOpt === 'n' ? 'Nao' : (blackholeOpt === 's' ? 'blackhole (disabled=no)' : (blackholeOpt === 'i' ? 'unreachable (disabled=no)' : `gateway=${blackholeIf || '-'}`));
                 const hdrChains = useGroupedNetmap
                     ? `${jumpChain}_${chainSeqStart}..${chainSeqStart + Math.ceil(parsedPoolsMeta.totalPrivate / parsedPoolsMeta.publicSegments[0].count) - 1}`
@@ -1307,8 +1348,8 @@
 
                 // RouterOS v7 uses slash-delimited command paths; v6 uses space-delimited paths
                 const cmd = rosVersion === 'v7'
-                    ? { route: '/ip/route/add', filter: '/ip/firewall/filter/add', raw: '/ip/firewall/raw/add', nat: '/ip/firewall/nat/add' }
-                    : { route: '/ip route add', filter: '/ip firewall filter add', raw: '/ip firewall raw add', nat: '/ip firewall nat add' };
+                    ? { route: '/ip/route/add', addrList: '/ip/firewall/address-list/add', filter: '/ip/firewall/filter/add', raw: '/ip/firewall/raw/add', nat: '/ip/firewall/nat/add' }
+                    : { route: '/ip route add', addrList: '/ip firewall address-list add', filter: '/ip firewall filter add', raw: '/ip firewall raw add', nat: '/ip firewall nat add' };
 
                 // 1. Blackhole routes (RouterOS v6 vs v7 syntax)
                 if (blackholeOpt !== 'n') {
@@ -1333,26 +1374,34 @@
                     script += `\n`;
                 }
 
-                // 2. RAW notrack bypass (bidirectional: separate src-address and dst-address rules)
-                if (ignoreOpt !== 'n' && ignoreData && ignoreNoTrack) {
-                    script += `# BYPASS RAW (NOTRACK)\n`;
-                    const items = ignoreData.split(',').map(s => s.trim()).filter(Boolean);
-                    parsedPoolsMeta.privateSegments.forEach(seg => {
-                        const privRange = seg.isCidr ? seg.raw : `${seg.startIp}-${seg.endIp}`;
-                        items.forEach(entry => {
-                            if (ignoreOpt === 'l') {
-                                script += `${cmd.raw} chain=prerouting action=notrack src-address=${privRange} dst-address-list=${entry}${mtkInAttr} comment="CGNAT_NOTRACK_DST_${entry}"\n`;
-                                script += `${cmd.raw} chain=prerouting action=notrack src-address-list=${entry} dst-address=${privRange} comment="CGNAT_NOTRACK_SRC_${entry}"\n`;
-                            } else {
-                                script += `${cmd.raw} chain=prerouting action=notrack src-address=${privRange} dst-address=${entry}${mtkInAttr} comment="CGNAT_NOTRACK_DST_${entry}"\n`;
-                                script += `${cmd.raw} chain=prerouting action=notrack src-address=${entry} dst-address=${privRange} comment="CGNAT_NOTRACK_SRC_${entry}"\n`;
-                            }
-                        });
+                // 2. Address-List entries (when Bypass = Addr-List and prefixes provided)
+                const bypassPrefixes = ignoreData ? ignoreData.split(',').map(s => s.trim()).filter(Boolean) : [];
+                if (ignoreOpt === 'l' && bypassPrefixes.length > 0) {
+                    script += `# ADDRESS-LIST\n`;
+                    bypassPrefixes.forEach(pfx => {
+                        script += `${cmd.addrList} list=${ignoreListQuoted} address=${pfx} comment="CGNAT_BYPASS_${pfx}"\n`;
                     });
                     script += `\n`;
                 }
 
-                // 3. FastTrack filter rules (hw-offload is RouterOS v7 only)
+                // 3. RAW notrack bypass (bidirectional: separate src-address and dst-address rules)
+                if (ignoreOpt !== 'n' && ignoreNoTrack && (ignoreOpt === 'l' || bypassPrefixes.length > 0)) {
+                    script += `# BYPASS RAW (NOTRACK)\n`;
+                    parsedPoolsMeta.privateSegments.forEach(seg => {
+                        const privRange = seg.isCidr ? seg.raw : `${seg.startIp}-${seg.endIp}`;
+                        if (ignoreOpt === 'l') {
+                            script += `${cmd.raw} chain=prerouting action=notrack src-address=${privRange} dst-address-list=${ignoreListQuoted}${mtkInAttr} comment="CGNAT_NOTRACK_DST_${ignoreListNameRaw}"\n`;
+                            script += `${cmd.raw} chain=prerouting action=notrack src-address-list=${ignoreListQuoted} dst-address=${privRange} comment="CGNAT_NOTRACK_SRC_${ignoreListNameRaw}"\n`;
+                        } else {
+                            const pfx = bypassPrefixes[0];
+                            script += `${cmd.raw} chain=prerouting action=notrack src-address=${privRange} dst-address=${pfx}${mtkInAttr} comment="CGNAT_NOTRACK_DST_${pfx}"\n`;
+                            script += `${cmd.raw} chain=prerouting action=notrack src-address=${pfx} dst-address=${privRange} comment="CGNAT_NOTRACK_SRC_${pfx}"\n`;
+                        }
+                    });
+                    script += `\n`;
+                }
+
+                // 4. FastTrack filter rules (hw-offload is RouterOS v7 only)
                 if (fasttrackOpt === 's') {
                     const hwOffload = (rosVersion === 'v7' && document.getElementById('fasttrackHwOffload').checked) ? ' hw-offload=yes' : '';
                     script += `# FASTTRACK\n`;
@@ -1360,21 +1409,19 @@
                     script += `${cmd.filter} chain=forward action=accept connection-state=established,related\n\n`;
                 }
 
-                // 4. NAT bypass rules (bidirectional: separate src-address and dst-address rules)
+                // 5. NAT bypass rules (bidirectional: separate src-address and dst-address rules)
                 script += `# CGNAT\n`;
-                if (ignoreOpt !== 'n' && ignoreData) {
-                    const items = ignoreData.split(',').map(s => s.trim()).filter(Boolean);
+                if (ignoreOpt !== 'n' && (ignoreOpt === 'l' || bypassPrefixes.length > 0)) {
                     parsedPoolsMeta.privateSegments.forEach(seg => {
                         const privRange = seg.isCidr ? seg.raw : `${seg.startIp}-${seg.endIp}`;
-                        items.forEach(entry => {
-                            if (ignoreOpt === 'l') {
-                                script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address-list=${entry}${mtkInAttr} comment="CGNAT_BYPASS_DST_${entry}"\n`;
-                                script += `${cmd.nat} chain=srcnat action=accept src-address-list=${entry} dst-address=${privRange} comment="CGNAT_BYPASS_SRC_${entry}"\n`;
-                            } else {
-                                script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address=${entry}${mtkInAttr} comment="CGNAT_BYPASS_DST_${entry}"\n`;
-                                script += `${cmd.nat} chain=srcnat action=accept src-address=${entry} dst-address=${privRange} comment="CGNAT_BYPASS_SRC_${entry}"\n`;
-                            }
-                        });
+                        if (ignoreOpt === 'l') {
+                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address-list=${ignoreListQuoted}${mtkInAttr} comment="CGNAT_BYPASS_DST_${ignoreListNameRaw}"\n`;
+                            script += `${cmd.nat} chain=srcnat action=accept src-address-list=${ignoreListQuoted} dst-address=${privRange} comment="CGNAT_BYPASS_SRC_${ignoreListNameRaw}"\n`;
+                        } else {
+                            const pfx = bypassPrefixes[0];
+                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address=${pfx}${mtkInAttr} comment="CGNAT_BYPASS_DST_${pfx}"\n`;
+                            script += `${cmd.nat} chain=srcnat action=accept src-address=${pfx} dst-address=${privRange} comment="CGNAT_BYPASS_SRC_${pfx}"\n`;
+                        }
                     });
                     script += `\n`;
                 }
@@ -1873,7 +1920,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             setSegmented('uplinkOption', 'l');
             document.getElementById('uplinkName').value = 'WAN';
             setSegmented('ignoreOption', 'n');
-            document.getElementById('ignoreData').value = '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16';
+            document.getElementById('ignoreListName').value = 'CGNAT_BYPASS';
+            document.getElementById('ignoreData').value = '10.0.0.0/8';
             document.getElementById('ignoreNoTrack').checked = true;
             document.getElementById('blackholeOption').value = 's';
             document.getElementById('blackholeInterface').value = '';
@@ -2301,8 +2349,9 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 const bhRules = bhOpt === 'n' ? 0 : (bhOpt === 'e' && !bhIf ? 0 : publicPool.segments.filter(s => s.isCidr).length);
                 const ftRules = ftOpt === 's' ? 2 : 0;
                 const ignItems = (ignOpt !== 'n' && ignData) ? ignData.split(',').map(s => s.trim()).filter(Boolean).length : 0;
-                const rawRules = ignNoTrack ? (ignItems * effectivePriv.segments.length * 2) : 0;
-                const natBypass = ignItems * effectivePriv.segments.length * 2;
+                const addrListRules = ignOpt === 'l' ? ignItems : 0;
+                const rawRules = (ignOpt !== 'n' && ignNoTrack && (ignOpt === 'l' || ignItems > 0)) ? (effectivePriv.segments.length * 2) : 0;
+                const natBypass = (ignOpt !== 'n' && (ignOpt === 'l' || ignItems > 0)) ? (effectivePriv.segments.length * 2) : 0;
                 const useGrouped = (method === 'netmap' && ruleMode === 'netmap' && canUseNetmapGrouping(effectivePriv, publicPool));
                 let natCore = 0;
                 let chainsText = chainName;
@@ -2320,7 +2369,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 } else {
                     natCore = effectivePriv.segments.length + (effectivePriv.total * protosCount);
                 }
-                const totalRules = bhRules + ftRules + rawRules + natBypass + natCore;
+                const totalRules = bhRules + addrListRules + ftRules + rawRules + natBypass + natCore;
 
                 listEl.appendChild(makeSummaryRow('Plataforma', `RouterOS ${ros === 'v7' ? 'v7 (slash)' : 'v6'}`, true));
                 listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${publicPool.segments[0].startIp}–${publicPool.segments[publicPool.segments.length - 1].endIp})`));
@@ -2331,7 +2380,13 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 listEl.appendChild(makeSummaryRow('Chains', `${chainsText} (${useGrouped ? 'netmap' : 'src-nat'})`));
                 listEl.appendChild(makeSummaryRow('FastTrack', ftOpt === 's' ? (hwOn ? 'Ativo + hw-offload' : 'Ativo (sem hw-offload)') : 'Inativo'));
                 listEl.appendChild(makeSummaryRow('WAN (srcnat)', wanOpt === 'n' ? 'Qualquer' : `${wanOpt === 'l' ? 'list' : 'if'}="${wanName || '—'}"`));
-                listEl.appendChild(makeSummaryRow('LAN / Bypass', `${lanOpt === 'n' ? 'Qualquer' : `"${lanName || '—'}"`} · ${ignOpt === 'n' ? 'Sem bypass' : `${ignNoTrack ? 'notrack+' : ''}accept`}`));
+                const ignListNm = document.getElementById('ignoreListName').value.trim().replace(/^"+|"+$/g, '') || 'CGNAT_BYPASS';
+                const ignSummary = ignOpt === 'n'
+                    ? 'Sem bypass'
+                    : (ignOpt === 'l'
+                        ? `${ignListNm}${ignItems ? ` (${ignItems})` : ''} · ${ignNoTrack ? 'notrack+' : ''}accept`
+                        : `${ignItems > 1 ? '⚠ 1 prefixo' : (ignData || '—')} · ${ignNoTrack ? 'notrack+' : ''}accept`);
+                listEl.appendChild(makeSummaryRow('LAN / Bypass', `${lanOpt === 'n' ? 'Qualquer' : `"${lanName || '—'}"`} · ${ignSummary}`));
                 listEl.appendChild(makeSummaryRow('Blackhole', bhOpt === 'n' ? 'Não' : (bhOpt === 's' ? 'blackhole (disabled=no)' : (bhOpt === 'i' ? 'unreachable' : `gw=${bhIf || '—'}`))));
             } else {
                 const a10Method = document.getElementById('a10Method').value;
