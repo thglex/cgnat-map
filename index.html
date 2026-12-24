@@ -729,7 +729,10 @@
             ['privateSubnet', 'publicSubnet'].forEach(id => {
                 document.getElementById(id).addEventListener('input', validateInsideCompatibilityLive);
             });
-            document.getElementById('ratioSelect').addEventListener('change', validateInsideCompatibilityLive);
+            document.getElementById('ratioSelect').addEventListener('change', () => {
+                syncInsideCidrToRatio();
+                validateInsideCompatibilityLive();
+            });
             validateInsideCompatibilityLive();
         });
 
@@ -2082,6 +2085,29 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('btnLastPage').disabled = currentPage >= totalPages;
 
             lucide.createIcons();
+        }
+
+        function syncInsideCidrToRatio() {
+            if (currentPlatform !== 'mikrotik') return;
+            const privInput = document.getElementById('privateSubnet');
+            const rawPriv = privInput.value.trim();
+            const rawPub = document.getElementById('publicSubnet').value.trim();
+            const ratio = parseInt(document.getElementById('ratioSelect').value, 10);
+
+            if (!rawPriv || !rawPub || rawPriv.includes(',') || rawPriv.includes('-') || /\s+to\s+/i.test(rawPriv) || !rawPriv.includes('/')) {
+                return;
+            }
+            const privParts = rawPriv.split('/');
+            if (privParts.length !== 2 || !isValidIp(privParts[0])) return;
+
+            const publicPool = parseIpPoolInput(rawPub);
+            if (!publicPool) return;
+
+            const maxPrivatesSupported = publicPool.total * ratio;
+            if (!isPowerOfTwo(maxPrivatesSupported)) return;
+
+            const newMask = 32 - Math.log2(maxPrivatesSupported);
+            privInput.value = `${privParts[0].trim()}/${newMask}`;
         }
 
         function setPrivateInputInvalid(isInvalid) {
