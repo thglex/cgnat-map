@@ -410,6 +410,12 @@
                     </div>
                 </details>
 
+                <!-- Inline Validation Error Banner -->
+                <div id="formErrorBanner" class="hidden p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2.5">
+                    <i data-lucide="x-circle" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5"></i>
+                    <span id="formErrorText"></span>
+                </div>
+
                 <!-- Action Bar -->
                 <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
                     <button type="button" id="btnReset"
@@ -928,11 +934,20 @@
                 }
 
                 const maxPrivatesSupported = publicPool.total * ratio;
+                clearInlineError();
 
-                // If user passed a single start IP (no CIDR/range), expand automatically to full pool capacity
+                // Single start IP (no CIDR/range) expands automatically; explicit CIDR/range must match capacity
                 const rawPrivTrim = privateSubnetInput.trim();
-                if (privatePool.segments.length === 1 && !rawPrivTrim.includes('/') && !rawPrivTrim.includes('-') && !/\s+to\s+/i.test(rawPrivTrim)) {
+                const isSingleStartIp = (privatePool.segments.length === 1 && !rawPrivTrim.includes('/') && !rawPrivTrim.includes('-') && !/\s+to\s+/i.test(rawPrivTrim));
+
+                if (isSingleStartIp) {
                     const startInt = privatePool.segments[0].startInt;
+                    if (startInt + maxPrivatesSupported - 1 > 0xffffffff) {
+                        const msg = `IP inicial ${rawPrivTrim} não possui ${maxPrivatesSupported.toLocaleString('pt-BR')} endereços IPv4 disponíveis até 255.255.255.255.`;
+                        showInlineError(msg);
+                        showToast('IP inicial excede o espaço IPv4.', 'alert-circle', 'text-rose-400');
+                        return;
+                    }
                     const endInt = (startInt + maxPrivatesSupported - 1) >>> 0;
                     const isAlignedCidr = isPowerOfTwo(maxPrivatesSupported) && (startInt % maxPrivatesSupported === 0);
                     const maskBits = isAlignedCidr ? (32 - Math.log2(maxPrivatesSupported)) : null;
@@ -947,9 +962,17 @@
                         raw: isAlignedCidr ? `${intToIp(startInt)}/${maskBits}` : `${intToIp(startInt)}-${intToIp(endInt)}`
                     }];
                     privatePool.total = maxPrivatesSupported;
+                } else if (privatePool.total !== maxPrivatesSupported) {
+                    const expectedMask = isPowerOfTwo(maxPrivatesSupported) ? ` (/${32 - Math.log2(maxPrivatesSupported)})` : '';
+                    const msg = `Bloco Inside incompatível com o bloco público: informado ${privatePool.total.toLocaleString('pt-BR')} IPs, mas ${publicPool.total.toLocaleString('pt-BR')} IP(s) público(s) × ${ratio} clientes/IP exige exatamente ${maxPrivatesSupported.toLocaleString('pt-BR')} IPs${expectedMask}. Ajuste o CIDR/range ou informe apenas o IP inicial.`;
+                    showInlineError(msg);
+                    document.getElementById('statsCard').classList.add('hidden');
+                    document.getElementById('outputSection').classList.add('hidden');
+                    showToast('CIDR Inside incompatível com o bloco público.', 'x-circle', 'text-rose-400');
+                    return;
                 }
 
-                const actualPrivateToMap = Math.min(privatePool.total, maxPrivatesSupported);
+                const actualPrivateToMap = privatePool.total;
                 const unusedPorts = availablePortsPerIp - (portsPerUser * ratio);
 
                 if (mtkMethod === 'netmap') {
@@ -1036,6 +1059,7 @@
 
             } else {
                 // A10 Networks ACOS Fixed-NAT (dynamic ratio calculated from pools)
+                clearInlineError();
                 const a10Method = document.getElementById('a10Method').value;
                 const usersPerNatIp = Math.ceil(privatePool.total / publicPool.total);
                 const portsPerUser = Math.floor(availablePortsPerIp / usersPerNatIp);
@@ -1758,6 +1782,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
 
             syncDisabledFields();
             updateVendorBadge();
+            clearInlineError();
             document.getElementById('statsCard').classList.add('hidden');
             document.getElementById('outputSection').classList.add('hidden');
             generatedMapData = [];
@@ -1996,6 +2021,18 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('btnLastPage').disabled = currentPage >= totalPages;
 
             lucide.createIcons();
+        }
+
+        function showInlineError(msg) {
+            const banner = document.getElementById('formErrorBanner');
+            document.getElementById('formErrorText').textContent = msg;
+            banner.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function clearInlineError() {
+            const banner = document.getElementById('formErrorBanner');
+            if (banner) banner.classList.add('hidden');
         }
 
         function showToast(message, iconName = 'check-circle', iconColorClass = 'text-emerald-400') {
