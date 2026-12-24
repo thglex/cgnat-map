@@ -1184,14 +1184,14 @@
                         }
                         if (blackholeOpt === 's') {
                             script += rosVersion === 'v7'
-                                ? `${cmd.route} blackhole distance=254 dst-address=${seg.raw} comment=CGNAT_BLACKHOLE\n`
-                                : `${cmd.route} type=blackhole distance=254 dst-address=${seg.raw} comment=CGNAT_BLACKHOLE\n`;
+                                ? `${cmd.route} blackhole distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_BLACKHOLE\n`
+                                : `${cmd.route} type=blackhole distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_BLACKHOLE\n`;
                         } else if (blackholeOpt === 'i') {
                             script += rosVersion === 'v7'
-                                ? `${cmd.route} blackhole distance=254 dst-address=${seg.raw} comment=CGNAT_BLACKHOLE\n`
-                                : `${cmd.route} type=unreachable distance=254 dst-address=${seg.raw} comment=CGNAT_UNREACHABLE\n`;
+                                ? `${cmd.route} blackhole distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_BLACKHOLE\n`
+                                : `${cmd.route} type=unreachable distance=254 dst-address=${seg.raw} disabled=no comment=CGNAT_UNREACHABLE\n`;
                         } else if (blackholeOpt === 'e' && blackholeIf) {
-                            script += `${cmd.route} dst-address=${seg.raw} gateway=${blackholeIf} comment=CGNAT_NULL_ROUTE\n`;
+                            script += `${cmd.route} dst-address=${seg.raw} gateway=${blackholeIf} disabled=no comment=CGNAT_NULL_ROUTE\n`;
                         }
                     });
                     script += `\n`;
