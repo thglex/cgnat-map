@@ -345,16 +345,16 @@
                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                         </div>
 
-                        <!-- Out-Interface -->
+                        <!-- Out-Interface (srcnat) -->
                         <div class="mtk-field">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Interface WAN (Out-Interface)</span>
-                            <input type="hidden" id="uplinkOption" value="n">
-                            <div class="seg-group mb-1.5" role="radiogroup" aria-label="Interface WAN" data-seg-for="uplinkOption">
-                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('uplinkOption', 'n')">Não</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('uplinkOption', 's')">Sim</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('uplinkOption', 'l')">Lista</button>
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Saída WAN (<code>chain=srcnat</code>)</span>
+                            <input type="hidden" id="uplinkOption" value="l">
+                            <div class="seg-group mb-1.5" role="radiogroup" aria-label="Saída WAN" data-seg-for="uplinkOption">
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="n" onclick="setSegmented('uplinkOption', 'n')">Qualquer</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('uplinkOption', 's')">Interface</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="l" onclick="setSegmented('uplinkOption', 'l')">Lista</button>
                             </div>
-                            <input type="text" id="uplinkName" placeholder="ether1-WAN" disabled
+                            <input type="text" id="uplinkName" value="WAN" placeholder="Ex: WAN ou ether1-WAN"
                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                         </div>
 
@@ -411,16 +411,6 @@
                             <input type="number" id="chainSequence" value="0" min="0" max="2147483392" step="1"
                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
                             <p class="text-[10px] text-slate-500 mt-1">Sufixo inicial (ex.: CGNAT_0, CGNAT_1...).</p>
-                        </div>
-
-                        <!-- Out-Interface per NAT rule -->
-                        <div class="mtk-field">
-                            <label for="publicInterfaceNat" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Out-Interface Fallback (srcnat)
-                            </label>
-                            <input type="text" id="publicInterfaceNat" placeholder="ether1-WAN (opcional)"
-                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
-                            <p class="text-[10px] text-slate-500 mt-1">Aplicada somente na chain=srcnat (ignora se WAN já definida).</p>
                         </div>
 
                         <!-- A10 Inside IP-List Name -->
@@ -1237,17 +1227,15 @@
                 const jumpChain = document.getElementById('jumpChainName').value.trim() || 'CGNAT';
                 const chainSeqStart = Math.max(0, parseInt(document.getElementById('chainSequence').value, 10) || 0);
                 const fasttrackOpt = document.getElementById('fasttrackOption').value;
-                const publicIfNat = document.getElementById('publicInterfaceNat').value.trim();
 
                 const protos = protocol === 'tcpudp' ? ['tcp', 'udp'] : ['tcp'];
                 const mtkInAttr = (cgnatOpt === 's' && cgnatName)
                     ? ` in-interface=${cgnatName}`
                     : (cgnatOpt === 'l' && cgnatName) ? ` in-interface-list=${cgnatName}` : '';
-                const mtkOutAttr = (uplinkOpt === 's' && uplinkName)
+                // out-interface / out-interface-list stays strictly on chain=srcnat, never on CGNAT_X sub-chains
+                const srcnatOutAttr = (uplinkOpt === 's' && uplinkName)
                     ? ` out-interface=${uplinkName}`
                     : (uplinkOpt === 'l' && uplinkName) ? ` out-interface-list=${uplinkName}` : '';
-                // out-interface / out-interface-list must stay on chain=srcnat, not on CGNAT_X sub-chains
-                const srcnatOutAttr = mtkOutAttr || (publicIfNat ? ` out-interface=${publicIfNat}` : '');
 
                 const useGroupedNetmap = (
                     parsedPoolsMeta.method === 'netmap' &&
@@ -1832,8 +1820,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             setSegmented('rosVersionSelect', 'v7');
             setSegmented('cgnatInterfaceOption', 'n');
             document.getElementById('cgnatInterfaceName').value = '';
-            setSegmented('uplinkOption', 'n');
-            document.getElementById('uplinkName').value = '';
+            setSegmented('uplinkOption', 'l');
+            document.getElementById('uplinkName').value = 'WAN';
             setSegmented('ignoreOption', 's');
             document.getElementById('ignoreData').value = '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16';
             document.getElementById('ignoreNoTrack').checked = true;
@@ -1844,7 +1832,6 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             setSegmented('fasttrackOption', 's');
             syncDisabledFields();
             setHwOffload(true);
-            document.getElementById('publicInterfaceNat').value = '';
             document.getElementById('searchInput').value = '';
 
             syncDisabledFields();
