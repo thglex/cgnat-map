@@ -87,6 +87,50 @@
             border-color: var(--accent);
         }
 
+        .seg-group {
+            display: inline-flex;
+            width: 100%;
+            padding: 2px;
+            border-radius: 0.5rem;
+            border: 1px solid #cbd5e1;
+            background: #f1f5f9;
+        }
+        html.dark .seg-group {
+            border-color: #334155;
+            background: #020617;
+        }
+        .seg-btn {
+            flex: 1 1 0%;
+            padding: 0.35rem 0.5rem;
+            border-radius: 0.375rem;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #64748b;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+            text-align: center;
+        }
+        html.dark .seg-btn { color: #94a3b8; }
+        .seg-btn:hover:not(:disabled):not([aria-checked="true"]) {
+            color: #0f172a;
+        }
+        html.dark .seg-btn:hover:not(:disabled):not([aria-checked="true"]) {
+            color: #f1f5f9;
+        }
+        .seg-btn[aria-checked="true"] {
+            background: #ffffff;
+            color: var(--accent-text);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+        }
+        html.dark .seg-btn[aria-checked="true"] {
+            background: #1e293b;
+            color: var(--accent-text);
+        }
+        .seg-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
         details > summary { list-style: none; }
         details > summary::-webkit-details-marker { display: none; }
         details[open] .chevron-icon { transform: rotate(180deg); }
@@ -197,13 +241,14 @@
 
                     <!-- A10 Allocation Method -->
                     <div class="a10-field hidden">
-                        <label for="a10Method" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                             Método de Alocação (ACOS)
                         </label>
-                        <select id="a10Method" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm vendor-ring transition">
-                            <option value="use-all-nat-ips" selected>use-all-nat-ips (Intercalado)</option>
-                            <option value="use-least-nat-ips">use-least-nat-ips (Sequencial)</option>
-                        </select>
+                        <input type="hidden" id="a10Method" value="use-all-nat-ips">
+                        <div class="seg-group" role="radiogroup" aria-label="Método de Alocação A10" data-seg-for="a10Method">
+                            <button type="button" class="seg-btn font-mono" role="radio" aria-checked="true" data-value="use-all-nat-ips" onclick="setSegmented('a10Method', 'use-all-nat-ips')">use-all-nat-ips</button>
+                            <button type="button" class="seg-btn font-mono" role="radio" aria-checked="false" data-value="use-least-nat-ips" onclick="setSegmented('a10Method', 'use-least-nat-ips')">use-least-nat-ips</button>
+                        </div>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ratio calculado automaticamente pelos pools.</p>
                     </div>
 
@@ -214,7 +259,43 @@
                         </label>
                         <input type="number" id="startPort" value="1024" min="1" max="65534" required
                                class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Padrão RFC/ISP: 1024 (até 65535).</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Padrão: 1024 (2.016 portas em 1:32).</p>
+                    </div>
+                </div>
+
+                <!-- Always-Visible MikroTik Quick Controls -->
+                <div class="mtk-field grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                    <div>
+                        <span class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Versão do RouterOS</span>
+                        <input type="hidden" id="rosVersionSelect" value="v7">
+                        <div class="seg-group" role="radiogroup" aria-label="Versão do RouterOS" data-seg-for="rosVersionSelect">
+                            <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="v7" onclick="setSegmented('rosVersionSelect', 'v7')">v7 (Slash)</button>
+                            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="v6" onclick="setSegmented('rosVersionSelect', 'v6')">v6 (Legado)</button>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Protocolos Mapeados</span>
+                        <input type="hidden" id="mtkProtocol" value="tcpudp">
+                        <div class="seg-group" role="radiogroup" aria-label="Protocolos Mapeados" data-seg-for="mtkProtocol">
+                            <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="tcpudp" onclick="setSegmented('mtkProtocol', 'tcpudp')">TCP e UDP</button>
+                            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="tcp" onclick="setSegmented('mtkProtocol', 'tcp')">Só TCP</button>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">FastTrack (Filter)</span>
+                        <input type="hidden" id="fasttrackOption" value="s">
+                        <div class="seg-group" role="radiogroup" aria-label="FastTrack" data-seg-for="fasttrackOption">
+                            <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="s" onclick="setSegmented('fasttrackOption', 's')">Ativo</button>
+                            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="n" onclick="setSegmented('fasttrackOption', 'n')">Inativo</button>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">FastTrack hw-offload</span>
+                        <input type="checkbox" id="fasttrackHwOffload" checked class="sr-only">
+                        <div class="seg-group" role="radiogroup" aria-label="FastTrack hw-offload" data-seg-for="fasttrackHwOffload">
+                            <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="1" onclick="setHwOffload(true)">Sim</button>
+                            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="0" onclick="setHwOffload(false)">Não (CCR1036)</button>
+                        </div>
                     </div>
                 </div>
 
@@ -231,97 +312,64 @@
                     <div class="px-4 pb-4 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <!-- MikroTik Allocation Mode -->
                         <div class="mtk-field">
-                            <label for="mtkMethod" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Algoritmo de Alocação
-                            </label>
-                            <select id="mtkMethod" onchange="updateVendorBadge()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
-                                <option value="netmap" selected>Netmap / Intercalado (Padrão)</option>
-                                <option value="sequential">Sequencial por IP Público (Legado)</option>
-                            </select>
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Algoritmo de Alocação</span>
+                            <input type="hidden" id="mtkMethod" value="netmap">
+                            <div class="seg-group" role="radiogroup" aria-label="Algoritmo de Alocação" data-seg-for="mtkMethod">
+                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap" onclick="setSegmented('mtkMethod', 'netmap')">Netmap</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="sequential" onclick="setSegmented('mtkMethod', 'sequential')">Sequencial</button>
+                            </div>
                             <p class="text-[10px] text-slate-500 mt-1">Netmap distribui o grupo /N em todo o pool.</p>
                         </div>
 
                         <!-- MikroTik Rule Style -->
                         <div class="mtk-field">
-                            <label for="mtkRuleMode" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Formato das Regras no Script
-                            </label>
-                            <select id="mtkRuleMode" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
-                                <option value="netmap" selected>action=netmap (Compacto / Agrupado)</option>
-                                <option value="srcnat">action=src-nat (Individual por IP)</option>
-                            </select>
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Formato das Regras no Script</span>
+                            <input type="hidden" id="mtkRuleMode" value="netmap">
+                            <div class="seg-group" role="radiogroup" aria-label="Formato das Regras" data-seg-for="mtkRuleMode">
+                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap" onclick="setSegmented('mtkRuleMode', 'netmap')">netmap</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="srcnat" onclick="setSegmented('mtkRuleMode', 'srcnat')">src-nat</button>
+                            </div>
                             <p class="text-[10px] text-slate-500 mt-1">Agrupado reduz drasticamente a carga de CPU.</p>
-                        </div>
-
-                        <!-- MikroTik Protocol -->
-                        <div class="mtk-field">
-                            <label for="mtkProtocol" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Protocolos Mapeados
-                            </label>
-                            <select id="mtkProtocol" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
-                                <option value="tcpudp" selected>TCP e UDP</option>
-                                <option value="tcp">Apenas TCP</option>
-                            </select>
-                            <p class="text-[10px] text-slate-500 mt-1">Reflete no script e no relatório HTML.</p>
-                        </div>
-
-                        <!-- RouterOS Version -->
-                        <div class="mtk-field">
-                            <label for="rosVersionSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Versão do RouterOS
-                            </label>
-                            <select id="rosVersionSelect" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
-                                <option value="v7" selected>RouterOS v7 (Recomendado)</option>
-                                <option value="v6">RouterOS v6 (Legado)</option>
-                            </select>
-                            <p class="text-[10px] text-slate-500 mt-1">Ajusta sintaxe de rotas blackhole/flags.</p>
                         </div>
 
                         <!-- In-Interface -->
                         <div class="mtk-field">
-                            <label for="cgnatInterfaceOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Interface LAN (In-Interface)
-                            </label>
-                            <div class="grid grid-cols-3 gap-1">
-                                <select id="cgnatInterfaceOption" onchange="syncDisabledFields()" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
-                                    <option value="n" selected>Não</option>
-                                    <option value="s">Sim</option>
-                                    <option value="l">Lista</option>
-                                </select>
-                                <input type="text" id="cgnatInterfaceName" placeholder="vlan10" disabled
-                                       class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Interface LAN (In-Interface)</span>
+                            <input type="hidden" id="cgnatInterfaceOption" value="n">
+                            <div class="seg-group mb-1.5" role="radiogroup" aria-label="Interface LAN" data-seg-for="cgnatInterfaceOption">
+                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('cgnatInterfaceOption', 'n')">Não</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('cgnatInterfaceOption', 's')">Sim</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('cgnatInterfaceOption', 'l')">Lista</button>
                             </div>
+                            <input type="text" id="cgnatInterfaceName" placeholder="vlan10" disabled
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                         </div>
 
                         <!-- Out-Interface -->
                         <div class="mtk-field">
-                            <label for="uplinkOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Interface WAN (Out-Interface)
-                            </label>
-                            <div class="grid grid-cols-3 gap-1">
-                                <select id="uplinkOption" onchange="syncDisabledFields()" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
-                                    <option value="n" selected>Não</option>
-                                    <option value="s">Sim</option>
-                                    <option value="l">Lista</option>
-                                </select>
-                                <input type="text" id="uplinkName" placeholder="ether1-WAN" disabled
-                                       class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Interface WAN (Out-Interface)</span>
+                            <input type="hidden" id="uplinkOption" value="n">
+                            <div class="seg-group mb-1.5" role="radiogroup" aria-label="Interface WAN" data-seg-for="uplinkOption">
+                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('uplinkOption', 'n')">Não</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('uplinkOption', 's')">Sim</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('uplinkOption', 'l')">Lista</button>
                             </div>
+                            <input type="text" id="uplinkName" placeholder="ether1-WAN" disabled
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                         </div>
 
                         <!-- Bypass Local Subnets -->
-                        <div class="mtk-field">
-                            <label for="ignoreOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Bypass de Tráfego Local
-                            </label>
-                            <div class="grid grid-cols-3 gap-1">
-                                <select id="ignoreOption" onchange="syncDisabledFields()" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
-                                    <option value="n">Não</option>
-                                    <option value="s" selected>Prefixo</option>
-                                    <option value="l">Addr-List</option>
-                                </select>
+                        <div class="mtk-field lg:col-span-2">
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bypass de Tráfego Local</span>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input type="hidden" id="ignoreOption" value="s">
+                                <div class="seg-group" role="radiogroup" aria-label="Bypass de Tráfego Local" data-seg-for="ignoreOption">
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="n" onclick="setSegmented('ignoreOption', 'n')">Não</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="s" onclick="setSegmented('ignoreOption', 's')">Prefixo</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('ignoreOption', 'l')">Addr-List</button>
+                                </div>
                                 <input type="text" id="ignoreData" value="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16" placeholder="10.0.0.0/8 ou LISTA"
-                                       class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                             </div>
                             <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
                                 <input type="checkbox" id="ignoreNoTrack" checked class="rounded border-slate-300 dark:border-slate-600">
@@ -363,21 +411,6 @@
                             <input type="number" id="chainSequence" value="0" min="0" max="2147483392" step="1"
                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
                             <p class="text-[10px] text-slate-500 mt-1">Sufixo inicial (ex.: CGNAT_0, CGNAT_1...).</p>
-                        </div>
-
-                        <!-- FastTrack Option -->
-                        <div class="mtk-field">
-                            <label for="fasttrackOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                FastTrack (Filter)
-                            </label>
-                            <select id="fasttrackOption" onchange="syncDisabledFields()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
-                                <option value="s" selected>Ativo (Recomendado)</option>
-                                <option value="n">Inativo</option>
-                            </select>
-                            <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
-                                <input type="checkbox" id="fasttrackHwOffload" checked class="rounded border-slate-300 dark:border-slate-600">
-                                Incluir <code>hw-offload=yes</code> <span class="opacity-75">(desmarcar em CCR1036)</span>
-                            </label>
                         </div>
 
                         <!-- Out-Interface per NAT rule -->
@@ -771,6 +804,34 @@
             }
         }
 
+        function setSegmented(fieldId, value) {
+            const input = document.getElementById(fieldId);
+            if (!input) return;
+            input.value = value;
+            const group = document.querySelector(`[data-seg-for="${fieldId}"]`);
+            if (group) {
+                group.querySelectorAll('.seg-btn').forEach(btn => {
+                    btn.setAttribute('aria-checked', btn.dataset.value === value ? 'true' : 'false');
+                });
+            }
+            if (fieldId === 'mtkMethod' || fieldId === 'a10Method') updateVendorBadge();
+            if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption') {
+                syncDisabledFields();
+            }
+        }
+
+        function setHwOffload(enabled) {
+            const chk = document.getElementById('fasttrackHwOffload');
+            if (chk.disabled) return;
+            chk.checked = enabled;
+            const group = document.querySelector('[data-seg-for="fasttrackHwOffload"]');
+            if (group) {
+                group.querySelectorAll('.seg-btn').forEach(btn => {
+                    btn.setAttribute('aria-checked', btn.dataset.value === (enabled ? '1' : '0') ? 'true' : 'false');
+                });
+            }
+        }
+
         function syncDisabledFields() {
             document.getElementById('cgnatInterfaceName').disabled = document.getElementById('cgnatInterfaceOption').value === 'n';
             document.getElementById('uplinkName').disabled = document.getElementById('uplinkOption').value === 'n';
@@ -779,7 +840,12 @@
             document.getElementById('ignoreNoTrack').disabled = ignDisabled;
             document.getElementById('blackholeInterface').disabled = document.getElementById('blackholeOption').value !== 'e';
             const ftDisabled = document.getElementById('fasttrackOption').value === 'n';
-            document.getElementById('fasttrackHwOffload').disabled = ftDisabled;
+            const hwChk = document.getElementById('fasttrackHwOffload');
+            hwChk.disabled = ftDisabled;
+            const hwGroup = document.querySelector('[data-seg-for="fasttrackHwOffload"]');
+            if (hwGroup) {
+                hwGroup.querySelectorAll('.seg-btn').forEach(btn => { btn.disabled = ftDisabled; });
+            }
         }
 
         /* ---- IP Helpers ---- */
@@ -1756,27 +1822,28 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('privateSubnet').value = '100.64.0.0/22';
             document.getElementById('publicSubnet').value = '203.0.113.0/27';
             document.getElementById('ratioSelect').value = '32';
-            document.getElementById('mtkMethod').value = 'netmap';
-            document.getElementById('mtkRuleMode').value = 'netmap';
-            document.getElementById('mtkProtocol').value = 'tcpudp';
-            document.getElementById('a10Method').value = 'use-all-nat-ips';
+            setSegmented('mtkMethod', 'netmap');
+            setSegmented('mtkRuleMode', 'netmap');
+            setSegmented('mtkProtocol', 'tcpudp');
+            setSegmented('a10Method', 'use-all-nat-ips');
             document.getElementById('a10InsideListName').value = 'Inside_Pool01';
             document.getElementById('a10NatListName').value = 'Public_Pool01';
             document.getElementById('startPort').value = '1024';
-            document.getElementById('rosVersionSelect').value = 'v7';
-            document.getElementById('cgnatInterfaceOption').value = 'n';
+            setSegmented('rosVersionSelect', 'v7');
+            setSegmented('cgnatInterfaceOption', 'n');
             document.getElementById('cgnatInterfaceName').value = '';
-            document.getElementById('uplinkOption').value = 'n';
+            setSegmented('uplinkOption', 'n');
             document.getElementById('uplinkName').value = '';
-            document.getElementById('ignoreOption').value = 's';
+            setSegmented('ignoreOption', 's');
             document.getElementById('ignoreData').value = '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16';
             document.getElementById('ignoreNoTrack').checked = true;
             document.getElementById('blackholeOption').value = 's';
             document.getElementById('blackholeInterface').value = '';
             document.getElementById('jumpChainName').value = 'CGNAT';
             document.getElementById('chainSequence').value = '0';
-            document.getElementById('fasttrackOption').value = 's';
-            document.getElementById('fasttrackHwOffload').checked = true;
+            setSegmented('fasttrackOption', 's');
+            syncDisabledFields();
+            setHwOffload(true);
             document.getElementById('publicInterfaceNat').value = '';
             document.getElementById('searchInput').value = '';
 
