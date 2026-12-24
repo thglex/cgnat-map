@@ -187,8 +187,49 @@
     <!-- Main Content -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
 
-        <!-- Parameters Card -->
-        <section class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <!-- 2-Column Top Workspace: Sticky Summary (Left) + Parameters Form (Right) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- Left Sidebar: Live Generation Summary Card -->
+            <aside id="liveSummaryCard" class="lg:col-span-4 lg:sticky lg:top-20 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden order-2 lg:order-1">
+                <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i data-lucide="activity" class="w-4 h-4 vendor-accent-text shrink-0"></i>
+                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">Resumo do que será gerado</span>
+                    </div>
+                    <span id="liveSummaryStatus" class="text-[10px] font-semibold px-2 py-0.5 rounded-full vendor-badge shrink-0">Pronto</span>
+                </div>
+
+                <div class="p-4 space-y-3">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 px-3 py-2.5">
+                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">IPv4 Públicos</p>
+                            <p id="livePubCount" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
+                            <p id="livePubRange" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5" title="Faixa pública">—</p>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 px-3 py-2.5">
+                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Assinantes</p>
+                            <p id="livePrivCount" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
+                            <p id="livePrivRange" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5" title="Faixa privada">—</p>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 px-3 py-2.5">
+                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Portas / Cliente</p>
+                            <p id="livePortsCount" class="text-base font-bold font-mono leading-tight mt-0.5 vendor-accent-text">—</p>
+                            <p id="livePortsMeta" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
+                        </div>
+                        <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 px-3 py-2.5">
+                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">1º Intervalo</p>
+                            <p id="liveFirstPorts" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
+                            <p id="liveRulesEstimate" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
+                        </div>
+                    </div>
+
+                    <div id="liveOptionsChips" class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200/80 dark:border-slate-800/80"></div>
+                </div>
+            </aside>
+
+            <!-- Right Main Area: Parameters Card -->
+            <section class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden order-1 lg:order-2">
             <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                 <h2 class="text-sm font-semibold flex items-center gap-2">
                     <i data-lucide="sliders-horizontal" class="w-4 h-4 vendor-accent-text"></i>
@@ -201,7 +242,7 @@
 
             <form id="cgnatForm" class="p-5 space-y-4">
                 <!-- Primary Inputs Grid -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <!-- Private Subnet -->
                     <div>
                         <label for="privateSubnet" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
@@ -309,7 +350,7 @@
                         <i data-lucide="chevron-down" class="w-4 h-4 chevron-icon transition-transform duration-200"></i>
                     </summary>
 
-                    <div class="px-4 pb-4 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="px-4 pb-4 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <!-- MikroTik Allocation Mode -->
                         <div class="mtk-field">
                             <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Algoritmo de Alocação</span>
@@ -439,42 +480,6 @@
                     <span id="formErrorText"></span>
                 </div>
 
-                <!-- Live Generation Summary Card (covers basic + advanced options) -->
-                <div id="liveSummaryCard" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 p-4 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="activity" class="w-4 h-4 vendor-accent-text"></i>
-                            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Resumo do que será gerado</span>
-                        </div>
-                        <span id="liveSummaryStatus" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full vendor-badge">Pronto</span>
-                    </div>
-
-                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
-                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">IPv4 Públicos</p>
-                            <p id="livePubCount" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
-                            <p id="livePubRange" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
-                        </div>
-                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
-                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Assinantes (Inside)</p>
-                            <p id="livePrivCount" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
-                            <p id="livePrivRange" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
-                        </div>
-                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
-                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Portas / Assinante</p>
-                            <p id="livePortsCount" class="text-base font-bold font-mono leading-tight mt-0.5 vendor-accent-text">—</p>
-                            <p id="livePortsMeta" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
-                        </div>
-                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
-                            <p class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">1º Intervalo / Regras</p>
-                            <p id="liveFirstPorts" class="text-base font-bold font-mono leading-tight mt-0.5">—</p>
-                            <p id="liveRulesEstimate" class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">—</p>
-                        </div>
-                    </div>
-
-                    <div id="liveOptionsChips" class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/80 dark:border-slate-800/80"></div>
-                </div>
-
                 <!-- Action Bar -->
                 <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
                     <button type="button" id="btnReset"
@@ -488,6 +493,7 @@
                 </div>
             </form>
         </section>
+        </div>
 
         <!-- Summary KPIs -->
         <section id="statsCard" class="hidden space-y-3">
