@@ -1,580 +1,754 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gerador de Mapa de CGNAT (Fixed-NAT)</title>
-    <!-- Tailwind CSS CDN -->
+    <title>CGNAT Map Generator — Fixed-NAT (MikroTik &amp; A10)</title>
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('cgnat-theme');
+                if (saved === 'light') {
+                    document.documentElement.classList.remove('dark');
+                } else {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (_) {}
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
-                    colors: {
-                        brand: {
-                            50: '#eef2ff',
-                            100: '#e0e7ff',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                            900: '#312e81',
-                        }
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
                     }
                 }
             }
-        }
+        };
     </script>
-    <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body {
-            font-family: 'Inter', sans-serif;
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+        :root {
+            --accent: #0284c7;
+            --accent-hover: #0369a1;
+            --accent-soft: rgba(2, 132, 199, 0.12);
+            --accent-border: rgba(2, 132, 199, 0.35);
+            --accent-text: #0369a1;
         }
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
+        html.dark {
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --accent-soft: rgba(56, 189, 248, 0.12);
+            --accent-border: rgba(56, 189, 248, 0.35);
+            --accent-text: #38bdf8;
         }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
+        [data-vendor="a10"] {
+            --accent: #059669;
+            --accent-hover: #047857;
+            --accent-soft: rgba(5, 150, 105, 0.12);
+            --accent-border: rgba(5, 150, 105, 0.35);
+            --accent-text: #047857;
         }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
+        html.dark [data-vendor="a10"] {
+            --accent: #34d399;
+            --accent-hover: #10b981;
+            --accent-soft: rgba(52, 211, 153, 0.12);
+            --accent-border: rgba(52, 211, 153, 0.35);
+            --accent-text: #34d399;
         }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
+
+        .vendor-btn-primary {
+            background-color: var(--accent);
+            color: #0b1120;
         }
+        html:not(.dark) .vendor-btn-primary {
+            color: #ffffff;
+        }
+        .vendor-btn-primary:hover {
+            background-color: var(--accent-hover);
+        }
+        .vendor-badge {
+            background-color: var(--accent-soft);
+            border: 1px solid var(--accent-border);
+            color: var(--accent-text);
+        }
+        .vendor-accent-text {
+            color: var(--accent-text);
+        }
+        .vendor-ring:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--accent-border);
+            border-color: var(--accent);
+        }
+
+        details > summary { list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+        details[open] .chevron-icon { transform: rotate(180deg); }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+
         .filter-dropdown {
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.35);
         }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased">
+<body data-vendor="mikrotik" class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased transition-colors duration-200">
 
-    <!-- Header Section -->
-    <header class="bg-indigo-700 text-white shadow-md">
-        <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <i data-lucide="network" class="w-8 h-8 text-indigo-200"></i>
-                <div>
-                    <h1 class="text-2xl font-bold tracking-tight">Gerador de Mapa CGNAT</h1>
-                    <p class="text-xs text-indigo-200">Mapeamento Determinístico / Fixed-NAT (Multi-Vendor: MikroTik & A10 ACOS)</p>
+    <!-- Header -->
+    <header class="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 vendor-badge">
+                    <i data-lucide="network" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">CGNAT Map Generator</h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Fixed-NAT determinístico · RFC 6598 · Offline / GitHub Pages</p>
                 </div>
             </div>
-            <span class="bg-indigo-800 text-indigo-200 text-xs px-3 py-1 rounded-full border border-indigo-600 font-medium hidden sm:inline-block">
-                MikroTik RouterOS (v6/v7) & A10 Networks
-            </span>
+
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <!-- Segmented Vendor Switcher -->
+                <div role="tablist" aria-label="Plataforma" class="inline-flex rounded-lg p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                    <button type="button" id="vendorBtnMikrotik" role="tab" aria-selected="true" onclick="setPlatform('mikrotik')"
+                            class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-sm">
+                        <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                        <span>MikroTik</span>
+                    </button>
+                    <button type="button" id="vendorBtnA10" role="tab" aria-selected="false" onclick="setPlatform('a10')"
+                            class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 opacity-50"></span>
+                        <span>A10 ACOS</span>
+                    </button>
+                </div>
+
+                <!-- Theme Toggle -->
+                <button type="button" id="themeToggle" onclick="toggleTheme()" title="Alternar tema claro/escuro" aria-label="Alternar tema"
+                        class="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+                    <i id="themeIcon" data-lucide="sun" class="w-4 h-4"></i>
+                </button>
+            </div>
         </div>
     </header>
 
-    <!-- Main Container -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
-        
-        <!-- Form Controls & Inputs -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8 transition-all">
-            <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
-                <i data-lucide="sliders" class="w-5 h-5 text-brand-600"></i>
-                Parâmetros de Mapeamento e Configuração
-            </h2>
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
 
-            <form id="cgnatForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                
-                <!-- Target Device / Platform -->
-                <div>
-                    <label for="devicePlatform" class="block text-sm font-medium text-slate-700 mb-1">
-                        Plataforma / Equipamento
-                    </label>
-                    <select id="devicePlatform" onchange="togglePlatformFields()" class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 text-sm bg-white font-medium">
-                        <option value="mikrotik" selected>MikroTik RouterOS</option>
-                        <option value="a10">A10 Networks (Thunder / ACOS)</option>
-                    </select>
-                    <p class="text-xs text-slate-500 mt-1">Algoritmo de alocação e CLI gerada.</p>
-                </div>
+        <!-- Parameters Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <h2 class="text-sm font-semibold flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 vendor-accent-text"></i>
+                    Parâmetros de Mapeamento
+                </h2>
+                <span id="vendorModeBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full vendor-badge">
+                    MikroTik RouterOS · Netmap Intercalado
+                </span>
+            </div>
 
-                <!-- Internal IP / Subnet -->
-                <div>
-                    <label for="privateSubnet" class="block text-sm font-medium text-slate-700 mb-1">
-                        Rede Privada CGNAT (Inside)
-                    </label>
-                    <div class="relative">
-                        <input type="text" id="privateSubnet" value="100.64.0.0/18" placeholder="Ex: 100.73.0.1-100.73.127.255 ou /17" 
-                               class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 font-mono text-sm" required>
+            <form id="cgnatForm" class="p-5 space-y-4">
+                <!-- Primary Inputs Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Private Subnet -->
+                    <div>
+                        <label for="privateSubnet" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Rede Privada CGNAT (Inside)
+                        </label>
+                        <input type="text" id="privateSubnet" value="100.64.0.0/22" placeholder="Ex: 100.64.0.0/22 ou IP1-IP2" required
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">CIDR, range ou lista separada por vírgula.</p>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Aceita CIDR (<code>/17</code>) ou Range (<code>IP_INI-IP_FIM</code>).</p>
-                </div>
 
-                <!-- Public IP / Subnet -->
-                <div>
-                    <label for="publicSubnet" class="block text-sm font-medium text-slate-700 mb-1">
-                        Bloco(s) Público(s) / Pool (NAT)
-                    </label>
-                    <div class="relative">
-                        <input type="text" id="publicSubnet" value="203.0.113.0/24" placeholder="Ex: 45.185.157.0/24, 192.141.217.0/24" 
-                               class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 font-mono text-sm" required>
+                    <!-- Public Subnet -->
+                    <div>
+                        <label for="publicSubnet" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Bloco(s) Público(s) (NAT)
+                        </label>
+                        <input type="text" id="publicSubnet" value="203.0.113.0/27" placeholder="Ex: 203.0.113.0/27, 198.51.100.0/27" required
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Múltiplos blocos/ranges separados por vírgula.</p>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Múltiplos blocos/ranges separados por vírgula.</p>
-                </div>
 
-                <!-- Ratio Selection (Clients per Public IP - MikroTik) -->
-                <div class="mtk-field">
-                    <label for="ratioSelect" class="block text-sm font-medium text-slate-700 mb-1">
-                        Clientes por IP Público
-                    </label>
-                    <select id="ratioSelect" class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 text-sm bg-white">
-                        <option value="4">4 Clientes (~16000 portas)</option>
-                        <option value="8">8 Clientes (~8000 portas)</option>
-                        <option value="16">16 Clientes (~4000 portas)</option>
-                        <option value="32">32 Clientes (~2000 portas)</option>
-                        <option value="64" selected>64 Clientes (~1000 portas)</option>
-                        <option value="128">128 Clientes (~500 portas) *Não Recomendado</option>
-                        <option value="256">256 Clientes (~250 portas) *Não Recomendado</option>
-                    </select>
-                    <p class="text-xs text-slate-500 mt-1">Proporção fixa por IP público (MikroTik).</p>
-                </div>
-
-                <!-- A10 Allocation Method -->
-                <div class="a10-field hidden">
-                    <label for="a10Method" class="block text-sm font-medium text-slate-700 mb-1">
-                        Método de Alocação (A10 ACOS)
-                    </label>
-                    <select id="a10Method" class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 text-sm bg-white">
-                        <option value="use-all-nat-ips" selected>use-all-nat-ips (Intercalado / Padrão)</option>
-                        <option value="use-least-nat-ips">use-least-nat-ips (Sequencial por IP)</option>
-                    </select>
-                    <p class="text-xs text-slate-500 mt-1">Ratio e portas calculados automaticamente pelos pools.</p>
-                </div>
-
-                <!-- Starting Port Field -->
-                <div>
-                    <label for="startPort" class="block text-sm font-medium text-slate-700 mb-1">
-                        Porta Inicial
-                    </label>
-                    <input type="number" id="startPort" value="1024" min="1" max="65535" 
-                           class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 font-mono text-sm" required>
-                    <p class="text-xs text-slate-500 mt-1">Início da alocação (padrão: 1024).</p>
-                </div>
-
-                <!-- A10 Pool & Partition Names -->
-                <div class="a10-field hidden">
-                    <label for="a10InsideListName" class="block text-sm font-medium text-slate-700 mb-1">
-                        Nome IP-List Inside (A10)
-                    </label>
-                    <input type="text" id="a10InsideListName" value="Inside_Pool01" 
-                           class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-800 font-mono text-sm">
-                    <p class="text-xs text-slate-500 mt-1">Identificador da lista de usuários internos.</p>
-                </div>
-
-                <div class="a10-field hidden">
-                    <label for="a10NatListName" class="block text-sm font-medium text-slate-700 mb-1">
-                        Nome IP-List NAT Público (A10)
-                    </label>
-                    <input type="text" id="a10NatListName" value="Public_Pool01" 
-                           class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-800 font-mono text-sm">
-                    <p class="text-xs text-slate-500 mt-1">Identificador do pool público de tradução.</p>
-                </div>
-
-                <!-- MikroTik RouterOS Version -->
-                <div class="mtk-field">
-                    <label for="rosVersionSelect" class="block text-sm font-medium text-slate-700 mb-1">
-                        Versão do RouterOS
-                    </label>
-                    <select id="rosVersionSelect" class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 text-sm bg-white">
-                        <option value="v7" selected>RouterOS v7 (Recomendado)</option>
-                        <option value="v6">RouterOS v6 (Legado)</option>
-                    </select>
-                    <p class="text-xs text-slate-500 mt-1">Sintaxe dos comandos e jumpers NAT.</p>
-                </div>
-
-                <!-- Interface CGNAT (LAN / In-Interface Option) -->
-                <div class="mtk-field">
-                    <label for="cgnatInterfaceOption" class="block text-sm font-medium text-slate-700 mb-1">
-                        Interface LAN (In-Interface)
-                    </label>
-                    <div class="grid grid-cols-3 gap-1">
-                        <select id="cgnatInterfaceOption" onchange="dis_able_interface()" class="col-span-1 px-2 py-2 border border-slate-300 rounded-lg shadow-sm text-slate-800 text-xs bg-white">
-                            <option value="n" selected>Não</option>
-                            <option value="s">Sim</option>
-                            <option value="l">Lista</option>
+                    <!-- MikroTik Ratio -->
+                    <div class="mtk-field">
+                        <label for="ratioSelect" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Clientes por IP Público
+                        </label>
+                        <select id="ratioSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm vendor-ring transition">
+                            <option value="4">4 clientes (~16.128 portas)</option>
+                            <option value="8">8 clientes (~8.064 portas)</option>
+                            <option value="16">16 clientes (~4.032 portas)</option>
+                            <option value="32" selected>32 clientes (~2.016 portas)</option>
+                            <option value="64">64 clientes (~1.008 portas)</option>
+                            <option value="128">128 clientes (~504 portas) ⚠</option>
+                            <option value="256">256 clientes (~252 portas) ⚠</option>
                         </select>
-                        <input type="text" id="cgnatInterfaceName" placeholder="Ex: vlan10" disabled
-                               class="col-span-2 px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-800 font-mono text-sm bg-slate-100">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Proporção fixa por IP público (MikroTik).</p>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Filtro de interface/list de entrada no MikroTik.</p>
-                </div>
 
-                <!-- Out-Interface Option (Uplink/WAN) -->
-                <div class="mtk-field">
-                    <label for="uplinkOption" class="block text-sm font-medium text-slate-700 mb-1">
-                        Interface WAN (Out-Interface)
-                    </label>
-                    <div class="grid grid-cols-3 gap-1">
-                        <select id="uplinkOption" onchange="dis_able_uplink()" class="col-span-1 px-2 py-2 border border-slate-300 rounded-lg shadow-sm text-slate-800 text-xs bg-white">
-                            <option value="n" selected>Não</option>
-                            <option value="s">Sim</option>
-                            <option value="l">Lista</option>
+                    <!-- A10 Allocation Method -->
+                    <div class="a10-field hidden">
+                        <label for="a10Method" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Método de Alocação (ACOS)
+                        </label>
+                        <select id="a10Method" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm vendor-ring transition">
+                            <option value="use-all-nat-ips" selected>use-all-nat-ips (Intercalado)</option>
+                            <option value="use-least-nat-ips">use-least-nat-ips (Sequencial)</option>
                         </select>
-                        <input type="text" id="uplinkName" placeholder="Ex: ether1-WAN" disabled
-                               class="col-span-2 px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-800 font-mono text-sm bg-slate-100">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ratio calculado automaticamente pelos pools.</p>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Interface de saída de internet no MikroTik.</p>
-                </div>
 
-                <!-- Ignore / Bypass Local Subnets -->
-                <div class="mtk-field">
-                    <label for="ignoreOption" class="block text-sm font-medium text-slate-700 mb-1">
-                        Bypass de Tráfego Local
-                    </label>
-                    <div class="grid grid-cols-3 gap-1">
-                        <select id="ignoreOption" onchange="dis_able_ignore()" class="col-span-1 px-2 py-2 border border-slate-300 rounded-lg shadow-sm text-slate-800 text-xs bg-white">
-                            <option value="n">Não</option>
-                            <option value="s" selected>Sim</option>
-                            <option value="l">Lista</option>
-                        </select>
-                        <input type="text" id="ignoreData" value="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16" placeholder="Ex: 10.0.0.0/8" 
-                               class="col-span-2 px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-800 font-mono text-sm">
-                    </div>
-                    <div class="mt-1 flex items-center gap-2">
-                        <input type="checkbox" id="ignoreNoTrack" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
-                        <label for="ignoreNoTrack" class="text-xs text-slate-600">Usar action=accept (Bypass) em RAW/NAT</label>
+                    <!-- Start Port -->
+                    <div>
+                        <label for="startPort" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Porta Inicial
+                        </label>
+                        <input type="number" id="startPort" value="1024" min="1" max="65534" required
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Padrão RFC/ISP: 1024 (até 65535).</p>
                     </div>
                 </div>
 
-                <!-- Blackhole Route Option -->
-                <div class="mtk-field">
-                    <label for="blackholeOption" class="block text-sm font-medium text-slate-700 mb-1">
-                        Rota de Blackhole para Bloco Público
-                    </label>
-                    <div class="grid grid-cols-3 gap-1">
-                        <select id="blackholeOption" onchange="dis_able_blackhole()" class="col-span-1 px-2 py-2 border border-slate-300 rounded-lg shadow-sm text-slate-800 text-xs bg-white">
-                            <option value="s" selected>Sim (Blackhole)</option>
-                            <option value="i">Unreachable</option>
-                            <option value="e">Interface</option>
-                            <option value="n">Não Gerar</option>
-                        </select>
-                        <input type="text" id="blackholeInterface" placeholder="Ex: null0 / loopback" disabled
-                               class="col-span-2 px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-slate-800 font-mono text-sm bg-slate-100">
+                <!-- Collapsible Advanced Settings -->
+                <details id="advancedDetails" class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+                    <summary class="px-4 py-2.5 cursor-pointer flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 select-none hover:text-slate-900 dark:hover:text-white transition">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                            Configurações Avançadas (<span id="advVendorLabel">MikroTik RouterOS</span>)
+                        </span>
+                        <i data-lucide="chevron-down" class="w-4 h-4 chevron-icon transition-transform duration-200"></i>
+                    </summary>
+
+                    <div class="px-4 pb-4 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- MikroTik Allocation Mode -->
+                        <div class="mtk-field">
+                            <label for="mtkMethod" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Algoritmo de Alocação
+                            </label>
+                            <select id="mtkMethod" onchange="updateVendorBadge()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
+                                <option value="netmap" selected>Netmap / Intercalado (Padrão)</option>
+                                <option value="sequential">Sequencial por IP Público (Legado)</option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-1">Netmap distribui o grupo /N em todo o pool.</p>
+                        </div>
+
+                        <!-- MikroTik Rule Style -->
+                        <div class="mtk-field">
+                            <label for="mtkRuleMode" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Formato das Regras no Script
+                            </label>
+                            <select id="mtkRuleMode" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
+                                <option value="netmap" selected>action=netmap (Compacto / Agrupado)</option>
+                                <option value="srcnat">action=src-nat (Individual por IP)</option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-1">Agrupado reduz drasticamente a carga de CPU.</p>
+                        </div>
+
+                        <!-- MikroTik Protocol -->
+                        <div class="mtk-field">
+                            <label for="mtkProtocol" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Protocolos Mapeados
+                            </label>
+                            <select id="mtkProtocol" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
+                                <option value="tcpudp" selected>TCP e UDP</option>
+                                <option value="tcp">Apenas TCP</option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-1">Reflete no script e no relatório HTML.</p>
+                        </div>
+
+                        <!-- RouterOS Version -->
+                        <div class="mtk-field">
+                            <label for="rosVersionSelect" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Versão do RouterOS
+                            </label>
+                            <select id="rosVersionSelect" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs vendor-ring">
+                                <option value="v7" selected>RouterOS v7 (Recomendado)</option>
+                                <option value="v6">RouterOS v6 (Legado)</option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-1">Ajusta sintaxe de rotas blackhole/flags.</p>
+                        </div>
+
+                        <!-- In-Interface -->
+                        <div class="mtk-field">
+                            <label for="cgnatInterfaceOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Interface LAN (In-Interface)
+                            </label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <select id="cgnatInterfaceOption" onchange="syncDisabledFields()" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                                    <option value="n" selected>Não</option>
+                                    <option value="s">Sim</option>
+                                    <option value="l">Lista</option>
+                                </select>
+                                <input type="text" id="cgnatInterfaceName" placeholder="vlan10" disabled
+                                       class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                            </div>
+                        </div>
+
+                        <!-- Out-Interface -->
+                        <div class="mtk-field">
+                            <label for="uplinkOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Interface WAN (Out-Interface)
+                            </label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <select id="uplinkOption" onchange="syncDisabledFields()" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                                    <option value="n" selected>Não</option>
+                                    <option value="s">Sim</option>
+                                    <option value="l">Lista</option>
+                                </select>
+                                <input type="text" id="uplinkName" placeholder="ether1-WAN" disabled
+                                       class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                            </div>
+                        </div>
+
+                        <!-- Bypass Local Subnets -->
+                        <div class="mtk-field">
+                            <label for="ignoreOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Bypass de Tráfego Local
+                            </label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <select id="ignoreOption" onchange="syncDisabledFields()" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                                    <option value="n">Não</option>
+                                    <option value="s" selected>Prefixo</option>
+                                    <option value="l">Addr-List</option>
+                                </select>
+                                <input type="text" id="ignoreData" value="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16" placeholder="10.0.0.0/8 ou LISTA"
+                                       class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                            </div>
+                            <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
+                                <input type="checkbox" id="ignoreNoTrack" class="rounded border-slate-300 dark:border-slate-600">
+                                Gerar regra <code>notrack</code> em <code>/ip firewall raw</code>
+                            </label>
+                        </div>
+
+                        <!-- Blackhole Route -->
+                        <div class="mtk-field">
+                            <label for="blackholeOption" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Rota de Blackhole (Bloco Público)
+                            </label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <select id="blackholeOption" onchange="syncDisabledFields()" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                                    <option value="s" selected>Blackhole</option>
+                                    <option value="i">Unreach.</option>
+                                    <option value="e">Gateway</option>
+                                    <option value="n">Não</option>
+                                </select>
+                                <input type="text" id="blackholeInterface" placeholder="null0 / GW" disabled
+                                       class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                            </div>
+                        </div>
+
+                        <!-- Jump Chain Name -->
+                        <div class="mtk-field">
+                            <label for="jumpChainName" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Nome da Chain CGNAT
+                            </label>
+                            <input type="text" id="jumpChainName" value="CGNAT" placeholder="CGNAT"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                        </div>
+
+                        <!-- Out-Interface per NAT rule -->
+                        <div class="mtk-field">
+                            <label for="publicInterfaceNat" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Out-Interface nas Regras NAT
+                            </label>
+                            <input type="text" id="publicInterfaceNat" placeholder="ether1-WAN (opcional)"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                        </div>
+
+                        <!-- A10 Inside IP-List Name -->
+                        <div class="a10-field hidden">
+                            <label for="a10InsideListName" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Nome IP-List Inside (A10)
+                            </label>
+                            <input type="text" id="a10InsideListName" value="Inside_Pool01"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                        </div>
+
+                        <!-- A10 NAT IP-List Name -->
+                        <div class="a10-field hidden">
+                            <label for="a10NatListName" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Nome IP-List NAT Público (A10)
+                            </label>
+                            <input type="text" id="a10NatListName" value="Public_Pool01"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                        </div>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">Previne loops de roteamento no MikroTik.</p>
-                </div>
+                </details>
 
-                <!-- Jump Chain Custom Name -->
-                <div class="mtk-field">
-                    <label for="jumpChainName" class="block text-sm font-medium text-slate-700 mb-1">
-                        Nome da Chain CGNAT
-                    </label>
-                    <input type="text" id="jumpChainName" value="CGNAT" placeholder="Ex: CGNAT" 
-                           class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 font-mono text-sm">
-                    <p class="text-xs text-slate-500 mt-1">Cadeia customizada do Firewall NAT no MikroTik.</p>
-                </div>
-
-                <!-- Public Interface in NAT Rules -->
-                <div class="mtk-field">
-                    <label for="publicInterfaceNat" class="block text-sm font-medium text-slate-700 mb-1">
-                        Out-Interface nas Regras Nat Públicas
-                    </label>
-                    <input type="text" id="publicInterfaceNat" placeholder="Ex: ether1-WAN (Opcional)" 
-                           class="w-full px-3 py-2 border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-slate-800 font-mono text-sm">
-                    <p class="text-xs text-slate-500 mt-1">Aplica out-interface em cada regra src-nat individual.</p>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="md:col-span-2 lg:col-span-4 flex justify-end gap-3 pt-2">
-                    <button type="button" id="btnReset" class="px-4 py-2 border border-slate-300 rounded-lg text-slate-700 font-medium hover:bg-slate-100 transition text-sm flex items-center gap-1.5">
-                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Resetar
+                <!-- Action Bar -->
+                <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                    <button type="button" id="btnReset"
+                            class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Resetar
                     </button>
-                    <button type="submit" class="px-6 py-2 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg shadow transition text-sm flex items-center gap-2">
-                        <i data-lucide="calculator" class="w-4 h-4"></i> Gerar Mapa & Script
+                    <button type="submit"
+                            class="px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-2 vendor-btn-primary">
+                        <i data-lucide="zap" class="w-4 h-4"></i> Gerar Mapa &amp; Script
                     </button>
                 </div>
             </form>
-        </div>
+        </section>
 
-        <!-- Summary Statistics Card -->
-        <div id="statsCard" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8">
-            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-4">Resumo do Planejamento</h3>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                    <p class="text-xs text-slate-500">Total IPs Privados</p>
-                    <p id="statTotalPrivate" class="text-xl font-bold text-slate-800 font-mono mt-1">0</p>
+        <!-- Summary KPIs -->
+        <section id="statsCard" class="hidden space-y-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+                    <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">IPs Privados</p>
+                    <p id="statTotalPrivate" class="text-xl font-bold font-mono mt-1">0</p>
                 </div>
-                <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                    <p class="text-xs text-slate-500">Total IPs Públicos</p>
-                    <p id="statTotalPublic" class="text-xl font-bold text-slate-800 font-mono mt-1">0</p>
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+                    <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">IPs Públicos</p>
+                    <p id="statTotalPublic" class="text-xl font-bold font-mono mt-1">0</p>
                 </div>
-                <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                    <p class="text-xs text-slate-500">Portas por Cliente</p>
-                    <p id="statPortsPerUser" class="text-xl font-bold text-brand-600 font-mono mt-1">0</p>
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+                    <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Portas / Cliente</p>
+                    <p id="statPortsPerUser" class="text-xl font-bold font-mono mt-1 vendor-accent-text">0</p>
                 </div>
-                <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                    <p id="statFourthLabel" class="text-xs text-slate-500">Capacidade Atendida</p>
-                    <p id="statCapacity" class="text-xl font-bold text-slate-800 font-mono mt-1">0%</p>
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+                    <p id="statFourthLabel" class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Proporção</p>
+                    <p id="statCapacity" class="text-xl font-bold font-mono mt-1">1:0</p>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 col-span-2 sm:col-span-1">
+                    <p id="statFifthLabel" class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Sobras / Regras</p>
+                    <p id="statFifthValue" class="text-sm font-bold font-mono mt-2 leading-tight">—</p>
                 </div>
             </div>
-            
-            <!-- Warning Banner -->
-            <div id="capacityWarning" class="hidden mt-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-sm flex items-center gap-2">
-                <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0"></i>
-                <span id="capacityWarningText"><strong>Atenção:</strong> A quantidade de IPs privados é superior à capacidade total de portas do pool público fornecido. Apenas a quantidade suportada foi mapeada.</span>
-            </div>
-        </div>
 
-        <!-- Output Table Section -->
-        <div id="outputSection" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            
-            <!-- Table Header Bar -->
-            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h3 class="text-base font-semibold text-slate-800">Tabela de Mapeamento Determinístico CGNAT</h3>
-                    <p id="tableSubCount" class="text-xs text-slate-500">Mostrando 0 entradas</p>
+            <div id="capacityWarning" class="hidden p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2.5">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5"></i>
+                <span id="capacityWarningText"></span>
+            </div>
+        </section>
+
+        <!-- Unified Output Card (Table + Script INSIDE same card) -->
+        <section id="outputSection" class="hidden bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <!-- Toolbar -->
+            <div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100 dark:bg-slate-950 text-xs font-semibold">
+                        <button type="button" id="tabBtnTable" onclick="switchViewTab('table')"
+                                class="px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Tabela
+                        </button>
+                        <button type="button" id="tabBtnScript" onclick="switchViewTab('script')"
+                                class="px-3 py-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5">
+                            <i data-lucide="terminal" class="w-3.5 h-3.5"></i> Script CLI
+                        </button>
+                    </div>
+                    <span id="tableSubCount" class="text-xs text-slate-500 dark:text-slate-400 font-mono">0 registros</span>
                 </div>
 
-                <div class="flex items-center gap-3 w-full sm:w-auto">
-                    <!-- Tab Switcher -->
-                    <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-100 text-xs font-medium text-slate-600">
-                        <button type="button" id="tabBtnTable" onclick="switchViewTab('table')" class="px-3 py-1.5 rounded-md bg-white text-slate-800 shadow-sm font-semibold transition">
-                            Tabela
-                        </button>
-                        <button type="button" id="tabBtnScript" onclick="switchViewTab('script')" class="px-3 py-1.5 rounded-md hover:text-slate-900 transition flex items-center gap-1">
-                            <i data-lucide="terminal" class="w-3.5 h-3.5"></i> Script
-                        </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Search -->
+                    <div id="searchContainer" class="relative flex-1 sm:flex-none sm:w-64">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+                        <input type="text" id="searchInput" placeholder="Buscar IP, porta ou IP:porta..."
+                               class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono vendor-ring">
                     </div>
 
-                    <!-- Search Input -->
-                    <div id="searchContainer" class="relative w-full sm:w-64">
-                        <input type="text" id="searchInput" placeholder="Ex: 45.185.157.0:1200, IP ou Porta..." 
-                               class="w-full pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
-                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-2.5 top-2"></i>
-                    </div>
+                    <!-- Export Offline HTML Lookup Report -->
+                    <button type="button" id="btnExportHtml" onclick="exportConsultationHTML()" title="Exportar página HTML offline de consulta reversa (IP:Porta -> IP Privado)"
+                            class="px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition vendor-badge hover:opacity-90 shrink-0">
+                        <i data-lucide="file-search" class="w-3.5 h-3.5"></i> Consulta HTML
+                    </button>
 
-                    <!-- Export CSV Button -->
-                    <button id="btnExportCsv" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 shadow transition shrink-0">
-                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar CSV
+                    <!-- Export CSV -->
+                    <button type="button" id="btnExportCsv"
+                            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
                     </button>
                 </div>
             </div>
 
-            <!-- Scrollable Table View -->
-            <div id="tableView" class="overflow-x-auto max-h-[600px] relative">
-                <table class="w-full text-left border-collapse">
-                    <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-semibold sticky top-0 z-20 shadow-sm">
-                        <tr>
-                            <!-- Column # -->
-                            <th class="py-3 px-4 border-b border-slate-200 select-none">
-                                <div class="flex items-center justify-between gap-1">
-                                    <button type="button" onclick="handleSort('id')" class="flex items-center gap-1.5 hover:text-brand-600 focus:outline-none">
+            <!-- Table View -->
+            <div id="tableView">
+                <div class="overflow-x-auto max-h-[560px] relative">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-[11px] uppercase tracking-wider font-semibold sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800">
+                            <tr>
+                                <th class="py-2.5 px-4 select-none w-20">
+                                    <button type="button" onclick="handleSort('id')" class="flex items-center gap-1 hover:text-slate-900 dark:hover:text-white">
                                         <span>#</span>
-                                        <i id="sortIcon_id" data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                                        <i id="sortIcon_id" data-lucide="arrow-up-down" class="w-3 h-3 opacity-60"></i>
                                     </button>
-                                </div>
-                            </th>
-
-                            <!-- Column IP Público -->
-                            <th class="py-3 px-4 border-b border-slate-200 select-none relative">
-                                <div class="flex items-center justify-between gap-1">
-                                    <button type="button" onclick="handleSort('publicIp')" class="flex items-center gap-1.5 hover:text-brand-600 focus:outline-none font-semibold">
-                                        <span>IP Público</span>
-                                        <i id="sortIcon_publicIp" data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
-                                    </button>
-                                    <button type="button" onclick="toggleFilterMenu(event, 'publicIp')" class="p-1 hover:bg-slate-200 rounded focus:outline-none transition" title="Filtrar IP Público">
-                                        <i id="filterIcon_publicIp" data-lucide="filter" class="w-3.5 h-3.5 text-slate-400"></i>
-                                    </button>
-                                </div>
-                                <div id="filterMenu_publicIp" class="hidden absolute left-0 top-full mt-1 w-64 bg-white border border-slate-200 rounded-lg filter-dropdown p-3 z-30 font-normal text-slate-700 shadow-xl normal-case">
-                                    <div class="text-xs font-semibold text-slate-500 mb-2">Filtrar por IP Público</div>
-                                    <input type="text" id="filterSearch_publicIp" placeholder="Procurar valor..." oninput="renderFilterCheckboxes('publicIp')" class="w-full px-2 py-1 text-xs border border-slate-300 rounded mb-2 focus:outline-none focus:border-brand-500">
-                                    <div class="flex justify-between text-xs text-brand-600 mb-2 font-medium">
-                                        <button type="button" onclick="selectAllFilter('publicIp', true)" class="hover:underline">Selecionar Todos</button>
-                                        <button type="button" onclick="selectAllFilter('publicIp', false)" class="hover:underline">Limpar</button>
+                                </th>
+                                <th class="py-2.5 px-4 select-none relative">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <button type="button" onclick="handleSort('publicIp')" class="flex items-center gap-1 hover:text-slate-900 dark:hover:text-white">
+                                            <span>IP Público</span>
+                                            <i id="sortIcon_publicIp" data-lucide="arrow-up-down" class="w-3 h-3 opacity-60"></i>
+                                        </button>
+                                        <button type="button" onclick="toggleFilterMenu(event, 'publicIp')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800" title="Filtrar IP Público">
+                                            <i id="filterIcon_publicIp" data-lucide="filter" class="w-3 h-3"></i>
+                                        </button>
                                     </div>
-                                    <div id="filterOptions_publicIp" class="max-h-40 overflow-y-auto space-y-1 text-xs mb-3 font-mono"></div>
-                                    <div class="flex justify-end gap-2 border-t border-slate-100 pt-2">
-                                        <button type="button" onclick="closeFilterMenu('publicIp')" class="px-2.5 py-1 text-xs border border-slate-300 rounded text-slate-600 hover:bg-slate-50">Cancelar</button>
-                                        <button type="button" onclick="applyColumnFilter('publicIp')" class="px-2.5 py-1 text-xs bg-brand-600 text-white rounded hover:bg-brand-700 font-medium">Aplicar</button>
+                                    <div id="filterMenu_publicIp" class="hidden absolute left-0 top-full mt-1 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg filter-dropdown p-3 z-30 font-normal text-slate-700 dark:text-slate-200 normal-case">
+                                        <div class="text-[11px] font-semibold text-slate-500 mb-1.5">Filtrar IP Público</div>
+                                        <input type="text" id="filterSearch_publicIp" placeholder="Procurar..." oninput="renderFilterCheckboxes('publicIp')" class="w-full px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded mb-2">
+                                        <div class="flex justify-between text-[11px] vendor-accent-text mb-2 font-medium">
+                                            <button type="button" onclick="selectAllFilter('publicIp', true)" class="hover:underline">Todos</button>
+                                            <button type="button" onclick="selectAllFilter('publicIp', false)" class="hover:underline">Limpar</button>
+                                        </div>
+                                        <div id="filterOptions_publicIp" class="max-h-40 overflow-y-auto space-y-1 text-xs mb-2 font-mono"></div>
+                                        <div class="flex justify-end gap-1.5 border-t border-slate-200 dark:border-slate-800 pt-2">
+                                            <button type="button" onclick="closeFilterMenu('publicIp')" class="px-2 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700">Cancelar</button>
+                                            <button type="button" onclick="applyColumnFilter('publicIp')" class="px-2 py-1 text-[11px] rounded font-semibold vendor-btn-primary">Aplicar</button>
+                                        </div>
                                     </div>
-                                </div>
-                            </th>
-
-                            <!-- Column Range de Portas -->
-                            <th class="py-3 px-4 border-b border-slate-200 select-none relative">
-                                <div class="flex items-center justify-between gap-1">
-                                    <button type="button" onclick="handleSort('pStart')" class="flex items-center gap-1.5 hover:text-brand-600 focus:outline-none font-semibold">
-                                        <span>Range de Portas</span>
-                                        <i id="sortIcon_pStart" data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
-                                    </button>
-                                    <button type="button" onclick="toggleFilterMenu(event, 'portRange')" class="p-1 hover:bg-slate-200 rounded focus:outline-none transition" title="Filtrar Portas">
-                                        <i id="filterIcon_portRange" data-lucide="filter" class="w-3.5 h-3.5 text-slate-400"></i>
-                                    </button>
-                                </div>
-                                <div id="filterMenu_portRange" class="hidden absolute left-0 top-full mt-1 w-64 bg-white border border-slate-200 rounded-lg filter-dropdown p-3 z-30 font-normal text-slate-700 shadow-xl normal-case">
-                                    <div class="text-xs font-semibold text-slate-500 mb-2">Filtrar por Faixa de Portas</div>
-                                    <input type="text" id="filterSearch_portRange" placeholder="Procurar faixa..." oninput="renderFilterCheckboxes('portRange')" class="w-full px-2 py-1 text-xs border border-slate-300 rounded mb-2 focus:outline-none focus:border-brand-500">
-                                    <div class="flex justify-between text-xs text-brand-600 mb-2 font-medium">
-                                        <button type="button" onclick="selectAllFilter('portRange', true)" class="hover:underline">Selecionar Todos</button>
-                                        <button type="button" onclick="selectAllFilter('portRange', false)" class="hover:underline">Limpar</button>
+                                </th>
+                                <th class="py-2.5 px-4 select-none relative">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <button type="button" onclick="handleSort('pStart')" class="flex items-center gap-1 hover:text-slate-900 dark:hover:text-white">
+                                            <span>Range de Portas</span>
+                                            <i id="sortIcon_pStart" data-lucide="arrow-up-down" class="w-3 h-3 opacity-60"></i>
+                                        </button>
+                                        <button type="button" onclick="toggleFilterMenu(event, 'portRange')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800" title="Filtrar Portas">
+                                            <i id="filterIcon_portRange" data-lucide="filter" class="w-3 h-3"></i>
+                                        </button>
                                     </div>
-                                    <div id="filterOptions_portRange" class="max-h-40 overflow-y-auto space-y-1 text-xs mb-3 font-mono"></div>
-                                    <div class="flex justify-end gap-2 border-t border-slate-100 pt-2">
-                                        <button type="button" onclick="closeFilterMenu('portRange')" class="px-2.5 py-1 text-xs border border-slate-300 rounded text-slate-600 hover:bg-slate-50">Cancelar</button>
-                                        <button type="button" onclick="applyColumnFilter('portRange')" class="px-2.5 py-1 text-xs bg-brand-600 text-white rounded hover:bg-brand-700 font-medium">Aplicar</button>
+                                    <div id="filterMenu_portRange" class="hidden absolute left-0 top-full mt-1 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg filter-dropdown p-3 z-30 font-normal text-slate-700 dark:text-slate-200 normal-case">
+                                        <div class="text-[11px] font-semibold text-slate-500 mb-1.5">Filtrar Faixa de Portas</div>
+                                        <input type="text" id="filterSearch_portRange" placeholder="Procurar..." oninput="renderFilterCheckboxes('portRange')" class="w-full px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded mb-2">
+                                        <div class="flex justify-between text-[11px] vendor-accent-text mb-2 font-medium">
+                                            <button type="button" onclick="selectAllFilter('portRange', true)" class="hover:underline">Todos</button>
+                                            <button type="button" onclick="selectAllFilter('portRange', false)" class="hover:underline">Limpar</button>
+                                        </div>
+                                        <div id="filterOptions_portRange" class="max-h-40 overflow-y-auto space-y-1 text-xs mb-2 font-mono"></div>
+                                        <div class="flex justify-end gap-1.5 border-t border-slate-200 dark:border-slate-800 pt-2">
+                                            <button type="button" onclick="closeFilterMenu('portRange')" class="px-2 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700">Cancelar</button>
+                                            <button type="button" onclick="applyColumnFilter('portRange')" class="px-2 py-1 text-[11px] rounded font-semibold vendor-btn-primary">Aplicar</button>
+                                        </div>
                                     </div>
-                                </div>
-                            </th>
-
-                            <!-- Column IP Privado -->
-                            <th class="py-3 px-4 border-b border-slate-200 select-none relative">
-                                <div class="flex items-center justify-between gap-1">
-                                    <button type="button" onclick="handleSort('privateIp')" class="flex items-center gap-1.5 hover:text-brand-600 focus:outline-none font-semibold">
-                                        <span>IP Privado</span>
-                                        <i id="sortIcon_privateIp" data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
-                                    </button>
-                                    <button type="button" onclick="toggleFilterMenu(event, 'privateIp')" class="p-1 hover:bg-slate-200 rounded focus:outline-none transition" title="Filtrar IP Privado">
-                                        <i id="filterIcon_privateIp" data-lucide="filter" class="w-3.5 h-3.5 text-slate-400"></i>
-                                    </button>
-                                </div>
-                                <div id="filterMenu_privateIp" class="hidden absolute right-0 top-full mt-1 w-64 bg-white border border-slate-200 rounded-lg filter-dropdown p-3 z-30 font-normal text-slate-700 shadow-xl normal-case">
-                                    <div class="text-xs font-semibold text-slate-500 mb-2">Filtrar por IP Privado</div>
-                                    <input type="text" id="filterSearch_privateIp" placeholder="Procurar valor..." oninput="renderFilterCheckboxes('privateIp')" class="w-full px-2 py-1 text-xs border border-slate-300 rounded mb-2 focus:outline-none focus:border-brand-500">
-                                    <div class="flex justify-between text-xs text-brand-600 mb-2 font-medium">
-                                        <button type="button" onclick="selectAllFilter('privateIp', true)" class="hover:underline">Selecionar Todos</button>
-                                        <button type="button" onclick="selectAllFilter('privateIp', false)" class="hover:underline">Limpar</button>
+                                </th>
+                                <th class="py-2.5 px-4 select-none relative">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <button type="button" onclick="handleSort('privateIp')" class="flex items-center gap-1 hover:text-slate-900 dark:hover:text-white">
+                                            <span>IP Privado</span>
+                                            <i id="sortIcon_privateIp" data-lucide="arrow-up-down" class="w-3 h-3 opacity-60"></i>
+                                        </button>
+                                        <button type="button" onclick="toggleFilterMenu(event, 'privateIp')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800" title="Filtrar IP Privado">
+                                            <i id="filterIcon_privateIp" data-lucide="filter" class="w-3 h-3"></i>
+                                        </button>
                                     </div>
-                                    <div id="filterOptions_privateIp" class="max-h-40 overflow-y-auto space-y-1 text-xs mb-3 font-mono"></div>
-                                    <div class="flex justify-end gap-2 border-t border-slate-100 pt-2">
-                                        <button type="button" onclick="closeFilterMenu('privateIp')" class="px-2.5 py-1 text-xs border border-slate-300 rounded text-slate-600 hover:bg-slate-50">Cancelar</button>
-                                        <button type="button" onclick="applyColumnFilter('privateIp')" class="px-2.5 py-1 text-xs bg-brand-600 text-white rounded hover:bg-brand-700 font-medium">Aplicar</button>
+                                    <div id="filterMenu_privateIp" class="hidden absolute right-0 top-full mt-1 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg filter-dropdown p-3 z-30 font-normal text-slate-700 dark:text-slate-200 normal-case">
+                                        <div class="text-[11px] font-semibold text-slate-500 mb-1.5">Filtrar IP Privado</div>
+                                        <input type="text" id="filterSearch_privateIp" placeholder="Procurar..." oninput="renderFilterCheckboxes('privateIp')" class="w-full px-2 py-1 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded mb-2">
+                                        <div class="flex justify-between text-[11px] vendor-accent-text mb-2 font-medium">
+                                            <button type="button" onclick="selectAllFilter('privateIp', true)" class="hover:underline">Todos</button>
+                                            <button type="button" onclick="selectAllFilter('privateIp', false)" class="hover:underline">Limpar</button>
+                                        </div>
+                                        <div id="filterOptions_privateIp" class="max-h-40 overflow-y-auto space-y-1 text-xs mb-2 font-mono"></div>
+                                        <div class="flex justify-end gap-1.5 border-t border-slate-200 dark:border-slate-800 pt-2">
+                                            <button type="button" onclick="closeFilterMenu('privateIp')" class="px-2 py-1 text-[11px] rounded border border-slate-300 dark:border-slate-700">Cancelar</button>
+                                            <button type="button" onclick="applyColumnFilter('privateIp')" class="px-2 py-1 text-[11px] rounded font-semibold vendor-btn-primary">Aplicar</button>
+                                        </div>
                                     </div>
-                                </div>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody id="mapTableBody" class="divide-y divide-slate-200 text-sm font-mono">
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Table Footer Pagination / Limits -->
-            <div id="renderLimitNotice" class="hidden p-3 bg-indigo-50 border-t border-indigo-100 text-indigo-700 text-xs text-center">
-                <i data-lucide="info" class="w-4 h-4 inline mr-1"></i>
-                Exibindo os primeiros <strong>2.000 registros</strong> de visualização rápida no navegador para manter a performance. Clique em <strong>Exportar CSV</strong> para obter a tabela completa.
-            </div>
-        </div>
-
-        <!-- Script View Panel -->
-        <div id="scriptView" class="hidden p-4 bg-slate-900 text-slate-100 font-mono text-xs rounded-b-xl border-t border-slate-800 relative">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-3 pb-3 border-b border-slate-800">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
-                    <span id="scriptTitleInfo" class="font-semibold text-slate-200">Script de Configuração</span>
+                                </th>
+                                <th class="py-2.5 px-4 w-16 text-right">Copiar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mapTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70 text-xs sm:text-sm font-mono"></tbody>
+                    </table>
                 </div>
-                <button id="btnCopyScript" onclick="copyScript()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md text-xs font-sans font-medium flex items-center gap-1.5 shadow transition self-end sm:self-auto">
-                    <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Script
-                </button>
+
+                <!-- Pagination Footer -->
+                <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                        <label for="pageSizeSelect">Linhas:</label>
+                        <select id="pageSizeSelect" onchange="changePageSize()" class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono">
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                            <option value="250">250</option>
+                            <option value="500">500</option>
+                        </select>
+                        <span id="pageRangeInfo" class="font-mono ml-2">0–0 de 0</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" id="btnFirstPage" onclick="goToPage(1)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800">«</button>
+                        <button type="button" id="btnPrevPage" onclick="goToPage(currentPage - 1)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800">Anterior</button>
+                        <span id="pageNumberInfo" class="px-2 font-mono text-slate-600 dark:text-slate-300">1 / 1</span>
+                        <button type="button" id="btnNextPage" onclick="goToPage(currentPage + 1)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800">Próxima</button>
+                        <button type="button" id="btnLastPage" onclick="goToPage(totalPages)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800">»</button>
+                    </div>
+                </div>
             </div>
-            <textarea id="scriptArea" readonly class="w-full h-96 bg-slate-950 text-emerald-400 p-3 rounded-lg font-mono text-xs focus:outline-none resize-y border border-slate-800"></textarea>
-            <p id="scriptDescription" class="text-[11px] text-slate-400 mt-2"></p>
-        </div>
 
-        <!-- Custom Notification Toast -->
-        <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-3 rounded-lg shadow-lg text-sm flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 z-50">
-            <i id="toastIcon" data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i>
-            <span id="toastMessage">Operação realizada com sucesso.</span>
-        </div>
-
+            <!-- Script CLI View (now properly inside outputSection) -->
+            <div id="scriptView" class="hidden p-4 bg-slate-950 text-slate-100 font-mono text-xs">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-3 pb-3 border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+                        <span id="scriptTitleInfo" class="font-semibold text-slate-200 font-sans text-sm">Script de Configuração</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="downloadScript()" class="px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-200 text-xs font-sans font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i> Baixar <span id="scriptExtLabel">.rsc</span>
+                        </button>
+                        <button type="button" onclick="copyScript()" class="px-3 py-1.5 rounded-lg text-xs font-sans font-semibold flex items-center gap-1.5 transition vendor-btn-primary">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Script
+                        </button>
+                    </div>
+                </div>
+                <textarea id="scriptArea" readonly class="w-full h-[460px] bg-slate-900/90 text-emerald-400 p-3.5 rounded-lg font-mono text-xs leading-relaxed focus:outline-none resize-y border border-slate-800"></textarea>
+                <p id="scriptDescription" class="text-[11px] text-slate-400 font-sans mt-2"></p>
+            </div>
+        </section>
     </main>
 
     <!-- Footer -->
-    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
-        Gerador de Mapa de CGNAT Determinístico — MikroTik RouterOS & A10 Networks ACOS
+    <footer class="border-t border-slate-200 dark:border-slate-800/80 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        Gerador de Mapa CGNAT Determinístico (Fixed-NAT) · MikroTik RouterOS (v6/v7) &amp; A10 Networks ACOS · 100% Client-Side
     </footer>
 
-    <!-- Logic Scripts -->
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+        <i id="toastIcon" data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastMessage">OK</span>
+    </div>
+
     <script>
+        let currentPlatform = 'mikrotik';
         let generatedMapData = [];
         let activeFilteredData = [];
-        let parsedPoolsMeta = { privateSegments: [], publicSegments: [], usersPerNatIp: 0, portsPerUser: 0 };
-        const RENDER_LIMIT = 2000;
-        let currentTab = 'table';
-
-        let currentSort = { column: 'id', direction: 'asc' };
-        let columnFilters = {
-            publicIp: null,
-            portRange: null,
-            privateIp: null
+        let parsedPoolsMeta = {
+            platform: 'mikrotik',
+            method: 'netmap',
+            privateSegments: [],
+            publicSegments: [],
+            totalPrivate: 0,
+            totalPublic: 0,
+            usersPerNatIp: 0,
+            portsPerUser: 0,
+            startPort: 1024,
+            unusedPorts: 0,
+            protocol: 'tcpudp'
         };
 
+        let currentTab = 'table';
+        let currentPage = 1;
+        let pageSize = 50;
+        let totalPages = 1;
+
+        let currentSort = { column: 'id', direction: 'asc' };
+        let columnFilters = { publicIp: null, portRange: null, privateIp: null };
+        let toastTimer = null;
+
         document.addEventListener('DOMContentLoaded', () => {
+            syncThemeIcon();
             lucide.createIcons();
-            
-            document.getElementById('cgnatForm').addEventListener('submit', function(e) {
+
+            document.getElementById('cgnatForm').addEventListener('submit', (e) => {
                 e.preventDefault();
                 calculateCGNATMap();
             });
-
             document.getElementById('btnReset').addEventListener('click', resetForm);
             document.getElementById('btnExportCsv').addEventListener('click', exportToCSV);
-            document.getElementById('searchInput').addEventListener('input', applyAllFiltersAndSearch);
+            document.getElementById('searchInput').addEventListener('input', () => {
+                currentPage = 1;
+                applyAllFiltersAndSearch();
+            });
 
             document.addEventListener('click', (e) => {
-                const fields = ['publicIp', 'portRange', 'privateIp'];
-                fields.forEach(field => {
+                ['publicIp', 'portRange', 'privateIp'].forEach(field => {
                     const menu = document.getElementById(`filterMenu_${field}`);
                     if (menu && !menu.classList.contains('hidden')) {
-                        const target = e.target;
-                        if (!menu.contains(target) && !target.closest(`[onclick*="toggleFilterMenu"][onclick*="${field}"]`)) {
+                        if (!menu.contains(e.target) && !e.target.closest(`[onclick*="toggleFilterMenu"][onclick*="${field}"]`)) {
                             closeFilterMenu(field);
                         }
                     }
                 });
             });
 
-            togglePlatformFields();
+            setPlatform('mikrotik');
+            syncDisabledFields();
         });
 
-        function togglePlatformFields() {
-            const platform = document.getElementById('devicePlatform').value;
+        /* ---- Theme ---- */
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem('cgnat-theme', isDark ? 'dark' : 'light'); } catch (_) {}
+            syncThemeIcon();
+        }
+
+        function syncThemeIcon() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const icon = document.getElementById('themeIcon');
+            if (icon) {
+                icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+                lucide.createIcons();
+            }
+        }
+
+        /* ---- Platform Switcher ---- */
+        function setPlatform(platform) {
+            currentPlatform = platform;
+            document.body.setAttribute('data-vendor', platform);
+
+            const btnMtk = document.getElementById('vendorBtnMikrotik');
+            const btnA10 = document.getElementById('vendorBtnA10');
             const mtkFields = document.querySelectorAll('.mtk-field');
             const a10Fields = document.querySelectorAll('.a10-field');
 
             if (platform === 'mikrotik') {
+                btnMtk.setAttribute('aria-selected', 'true');
+                btnA10.setAttribute('aria-selected', 'false');
+                btnMtk.className = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-sm';
+                btnA10.className = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+                btnMtk.querySelector('span').className = 'w-2 h-2 rounded-full bg-sky-500';
+                btnA10.querySelector('span').className = 'w-2 h-2 rounded-full bg-emerald-500 opacity-50';
+
                 mtkFields.forEach(el => el.classList.remove('hidden'));
                 a10Fields.forEach(el => el.classList.add('hidden'));
+                document.getElementById('advVendorLabel').textContent = 'MikroTik RouterOS';
+                document.getElementById('scriptExtLabel').textContent = '.rsc';
             } else {
+                btnA10.setAttribute('aria-selected', 'true');
+                btnMtk.setAttribute('aria-selected', 'false');
+                btnA10.className = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-emerald-700 dark:text-emerald-400 shadow-sm';
+                btnMtk.className = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+                btnA10.querySelector('span').className = 'w-2 h-2 rounded-full bg-emerald-500';
+                btnMtk.querySelector('span').className = 'w-2 h-2 rounded-full bg-sky-500 opacity-50';
+
                 mtkFields.forEach(el => el.classList.add('hidden'));
                 a10Fields.forEach(el => el.classList.remove('hidden'));
+                document.getElementById('advVendorLabel').textContent = 'A10 Networks ACOS';
+                document.getElementById('scriptExtLabel').textContent = '.txt';
+            }
+            updateVendorBadge();
+        }
+
+        function updateVendorBadge() {
+            const badge = document.getElementById('vendorModeBadge');
+            if (currentPlatform === 'mikrotik') {
+                const m = document.getElementById('mtkMethod').value;
+                badge.textContent = m === 'netmap'
+                    ? 'MikroTik RouterOS · Netmap Intercalado'
+                    : 'MikroTik RouterOS · Sequencial (Legado)';
+            } else {
+                const m = document.getElementById('a10Method').value;
+                badge.textContent = `A10 ACOS · ${m}`;
             }
         }
 
-        function dis_able_interface() {
-            const opt = document.getElementById('cgnatInterfaceOption').value;
-            const input = document.getElementById('cgnatInterfaceName');
-            input.disabled = (opt === 'n');
-            input.classList.toggle('bg-slate-100', opt === 'n');
+        function syncDisabledFields() {
+            document.getElementById('cgnatInterfaceName').disabled = document.getElementById('cgnatInterfaceOption').value === 'n';
+            document.getElementById('uplinkName').disabled = document.getElementById('uplinkOption').value === 'n';
+            const ignDisabled = document.getElementById('ignoreOption').value === 'n';
+            document.getElementById('ignoreData').disabled = ignDisabled;
+            document.getElementById('ignoreNoTrack').disabled = ignDisabled;
+            document.getElementById('blackholeInterface').disabled = document.getElementById('blackholeOption').value !== 'e';
         }
 
-        function dis_able_uplink() {
-            const opt = document.getElementById('uplinkOption').value;
-            const input = document.getElementById('uplinkName');
-            input.disabled = (opt === 'n');
-            input.classList.toggle('bg-slate-100', opt === 'n');
-        }
-
-        function dis_able_ignore() {
-            const opt = document.getElementById('ignoreOption').value;
-            const dataInput = document.getElementById('ignoreData');
-            const chk = document.getElementById('ignoreNoTrack');
-            dataInput.disabled = (opt === 'n');
-            dataInput.classList.toggle('bg-slate-100', opt === 'n');
-            chk.disabled = (opt === 'n');
-        }
-
-        function dis_able_blackhole() {
-            const opt = document.getElementById('blackholeOption').value;
-            const input = document.getElementById('blackholeInterface');
-            input.disabled = (opt !== 'e');
-            input.classList.toggle('bg-slate-100', opt !== 'e');
-        }
-
+        /* ---- IP Helpers ---- */
         function isValidIp(ip) {
             const parts = ip.trim().split('.');
             if (parts.length !== 4) return false;
@@ -586,18 +760,13 @@
         }
 
         function intToIp(int) {
-            return [
-                (int >>> 24) & 255,
-                (int >>> 16) & 255,
-                (int >>> 8) & 255,
-                int & 255
-            ].join('.');
+            return [(int >>> 24) & 255, (int >>> 16) & 255, (int >>> 8) & 255, int & 255].join('.');
         }
 
-        /**
-         * Parses comma-separated CIDRs and/or IP ranges (e.g., "45.185.157.0/24, 192.141.217.0-192.141.217.255")
-         * Supports A10 syntax "IP1 to IP2" as well as "IP1-IP2" and CIDR.
-         */
+        function isPowerOfTwo(n) {
+            return n > 0 && (n & (n - 1)) === 0;
+        }
+
         function parseIpPoolInput(inputStr) {
             const tokens = inputStr.split(',').map(t => t.trim()).filter(Boolean);
             if (tokens.length === 0) return null;
@@ -620,11 +789,13 @@
 
                     segments.push({
                         startInt: networkInt,
-                        endInt: endInt,
-                        count: count,
+                        endInt,
+                        count,
+                        maskBits,
+                        isCidr: true,
                         startIp: intToIp(networkInt),
                         endIp: intToIp(endInt),
-                        raw: token
+                        raw: `${intToIp(networkInt)}/${maskBits}`
                     });
                     totalCount += count;
                 } else if (token.includes('-') || /\s+to\s+/i.test(token)) {
@@ -640,12 +811,14 @@
 
                     const count = (endInt - startInt) + 1;
                     segments.push({
-                        startInt: startInt,
-                        endInt: endInt,
-                        count: count,
+                        startInt,
+                        endInt,
+                        count,
+                        maskBits: null,
+                        isCidr: false,
                         startIp: intToIp(startInt),
                         endIp: intToIp(endInt),
-                        raw: `${intToIp(startInt)} to ${intToIp(endInt)}`
+                        raw: `${intToIp(startInt)}-${intToIp(endInt)}`
                     });
                     totalCount += count;
                 } else if (isValidIp(token)) {
@@ -654,20 +827,20 @@
                         startInt: ipInt,
                         endInt: ipInt,
                         count: 1,
+                        maskBits: 32,
+                        isCidr: true,
                         startIp: token,
                         endIp: token,
-                        raw: token
+                        raw: `${token}/32`
                     });
                     totalCount += 1;
                 } else {
                     return null;
                 }
             }
-
             return { segments, total: totalCount };
         }
 
-        // Helper to resolve the N-th IP integer from multi-segment pool without allocating huge IP arrays
         function getIpIntAtOffset(segments, offset) {
             let remaining = offset;
             for (let i = 0; i < segments.length; i++) {
@@ -679,15 +852,24 @@
             return null;
         }
 
-        // Core Deterministic Calculation (Supports MikroTik Sequential and A10 ACOS Striped/Dynamic Ratio)
+        function canUseNetmapGrouping(privatePool, publicPool) {
+            if (privatePool.segments.length !== 1 || publicPool.segments.length !== 1) return false;
+            const pub = publicPool.segments[0];
+            const priv = privatePool.segments[0];
+            if (!pub.isCidr || !priv.isCidr) return false;
+            if (!isPowerOfTwo(pub.count) || !isPowerOfTwo(priv.count)) return false;
+            if (priv.count < pub.count) return false;
+            return true;
+        }
+
+        /* ---- Core Calculation ---- */
         function calculateCGNATMap() {
-            const platform = document.getElementById('devicePlatform').value;
             const privateSubnetInput = document.getElementById('privateSubnet').value;
             const publicSubnetInput = document.getElementById('publicSubnet').value;
             const startPort = parseInt(document.getElementById('startPort').value, 10);
 
             if (isNaN(startPort) || startPort < 1 || startPort > 65534) {
-                showToast('Porta inicial inválida!', 'alert-circle', 'text-amber-400');
+                showToast('Porta inicial inválida (1–65534).', 'alert-circle', 'text-amber-400');
                 return;
             }
 
@@ -695,305 +877,376 @@
             const publicPool = parseIpPoolInput(publicSubnetInput);
 
             if (!privatePool) {
-                showToast('Rede Privada inválida! Use CIDR (ex: 100.64.0.0/18) ou Range (100.73.0.1-100.73.127.255).', 'alert-circle', 'text-amber-400');
+                showToast('Rede Privada inválida! Use CIDR, range ou lista.', 'alert-circle', 'text-amber-400');
                 return;
             }
-
             if (!publicPool) {
-                showToast('Bloco Público inválido! Use CIDR ou Ranges separados por vírgula.', 'alert-circle', 'text-amber-400');
+                showToast('Bloco Público inválido! Use CIDR, range ou lista.', 'alert-circle', 'text-amber-400');
                 return;
             }
 
             const availablePortsPerIp = 65536 - startPort;
             generatedMapData = [];
 
-            if (platform === 'mikrotik') {
+            if (currentPlatform === 'mikrotik') {
                 const ratio = parseInt(document.getElementById('ratioSelect').value, 10);
+                const mtkMethod = document.getElementById('mtkMethod').value;
+                const protocol = document.getElementById('mtkProtocol').value;
                 const portsPerUser = Math.floor(availablePortsPerIp / ratio);
+
+                if (portsPerUser < 1) {
+                    showToast('Porta inicial alta demais para a proporção selecionada.', 'alert-circle', 'text-amber-400');
+                    return;
+                }
+
                 const maxPrivatesSupported = publicPool.total * ratio;
                 const actualPrivateToMap = Math.min(privatePool.total, maxPrivatesSupported);
+                const unusedPorts = availablePortsPerIp - (portsPerUser * ratio);
 
-                let privOffset = 0;
-                for (let pubIdx = 0; pubIdx < publicPool.total; pubIdx++) {
-                    const currentPubIpInt = getIpIntAtOffset(publicPool.segments, pubIdx);
-                    const currentPubIpStr = intToIp(currentPubIpInt);
-
-                    for (let blockIdx = 0; blockIdx < ratio; blockIdx++) {
-                        if (generatedMapData.length >= actualPrivateToMap) break;
-
-                        const pStart = startPort + (blockIdx * portsPerUser);
+                if (mtkMethod === 'netmap') {
+                    // Intercalated / Striped (matches RouterOS action=netmap & Remontti report)
+                    // group = floor(i / totalPublic), pubIdx = i % totalPublic
+                    for (let i = 0; i < actualPrivateToMap; i++) {
+                        const group = Math.floor(i / publicPool.total);
+                        const pubIdx = i % publicPool.total;
+                        const pStart = startPort + (group * portsPerUser);
                         const pEnd = pStart + portsPerUser - 1;
-                        const currentPrivIpInt = getIpIntAtOffset(privatePool.segments, privOffset);
-                        const privIpStr = intToIp(currentPrivIpInt);
+                        const currentPubIpInt = getIpIntAtOffset(publicPool.segments, pubIdx);
+                        const currentPrivIpInt = getIpIntAtOffset(privatePool.segments, i);
 
                         generatedMapData.push({
-                            id: generatedMapData.length + 1,
-                            publicIp: currentPubIpStr,
+                            id: i + 1,
+                            publicIp: intToIp(currentPubIpInt),
                             publicIpInt: currentPubIpInt,
-                            pStart: pStart,
-                            pEnd: pEnd,
+                            pStart,
+                            pEnd,
                             portRange: `${pStart}-${pEnd}`,
-                            privateIp: privIpStr,
+                            privateIp: intToIp(currentPrivIpInt),
                             privateIpInt: currentPrivIpInt
                         });
-
-                        privOffset++;
                     }
-                    if (generatedMapData.length >= actualPrivateToMap) break;
+                } else {
+                    // Legacy sequential by Public IP
+                    let privOffset = 0;
+                    for (let pubIdx = 0; pubIdx < publicPool.total; pubIdx++) {
+                        const currentPubIpInt = getIpIntAtOffset(publicPool.segments, pubIdx);
+                        const currentPubIpStr = intToIp(currentPubIpInt);
+
+                        for (let blockIdx = 0; blockIdx < ratio; blockIdx++) {
+                            if (privOffset >= actualPrivateToMap) break;
+                            const pStart = startPort + (blockIdx * portsPerUser);
+                            const pEnd = pStart + portsPerUser - 1;
+                            const currentPrivIpInt = getIpIntAtOffset(privatePool.segments, privOffset);
+
+                            generatedMapData.push({
+                                id: privOffset + 1,
+                                publicIp: currentPubIpStr,
+                                publicIpInt: currentPubIpInt,
+                                pStart,
+                                pEnd,
+                                portRange: `${pStart}-${pEnd}`,
+                                privateIp: intToIp(currentPrivIpInt),
+                                privateIpInt: currentPrivIpInt
+                            });
+                            privOffset++;
+                        }
+                        if (privOffset >= actualPrivateToMap) break;
+                    }
                 }
 
                 parsedPoolsMeta = {
+                    platform: 'mikrotik',
+                    method: mtkMethod,
                     privateSegments: privatePool.segments,
                     publicSegments: publicPool.segments,
+                    totalPrivate: actualPrivateToMap,
+                    totalPublic: publicPool.total,
                     usersPerNatIp: ratio,
-                    portsPerUser: portsPerUser
+                    portsPerUser,
+                    startPort,
+                    unusedPorts,
+                    protocol
                 };
 
-                document.getElementById('statPortsPerUser').textContent = portsPerUser.toLocaleString();
+                document.getElementById('statPortsPerUser').textContent = portsPerUser.toLocaleString('pt-BR');
                 document.getElementById('statFourthLabel').textContent = 'Capacidade Atendida';
-                const capacityPercent = Math.min(100, ((privatePool.total / maxPrivatesSupported) * 100)).toFixed(1);
-                document.getElementById('statCapacity').textContent = `${capacityPercent}%`;
+                const capPct = Math.min(100, (privatePool.total / maxPrivatesSupported) * 100).toFixed(1);
+                document.getElementById('statCapacity').textContent = `${capPct}% (1:${ratio})`;
 
                 const warningEl = document.getElementById('capacityWarning');
                 if (privatePool.total > maxPrivatesSupported) {
-                    document.getElementById('capacityWarningText').innerHTML = '<strong>Atenção:</strong> A quantidade de IPs privados é superior à capacidade total de portas do pool público fornecido. Apenas a quantidade suportada foi mapeada.';
+                    document.getElementById('capacityWarningText').innerHTML =
+                        `<strong>Atenção:</strong> A rede privada (${privatePool.total.toLocaleString('pt-BR')} IPs) excede a capacidade máxima do pool (${maxPrivatesSupported.toLocaleString('pt-BR')} IPs em 1:${ratio}). Apenas os primeiros ${actualPrivateToMap.toLocaleString('pt-BR')} IPs foram mapeados.`;
+                    warningEl.classList.remove('hidden');
+                } else if (portsPerUser < 500) {
+                    document.getElementById('capacityWarningText').innerHTML =
+                        `<strong>Densidade alta:</strong> Apenas ${portsPerUser} portas por assinante. Recomendado manter 500–2.016 portas por cliente.`;
                     warningEl.classList.remove('hidden');
                 } else {
                     warningEl.classList.add('hidden');
                 }
 
             } else {
-                // A10 Networks ACOS Fixed-NAT Calculation
-                // Users per Public IP is dynamically calculated from total Inside IPs / total NAT IPs
+                // A10 Networks ACOS Fixed-NAT (validated against debug/ reports)
                 const a10Method = document.getElementById('a10Method').value;
                 const usersPerNatIp = Math.ceil(privatePool.total / publicPool.total);
                 const portsPerUser = Math.floor(availablePortsPerIp / usersPerNatIp);
 
                 if (portsPerUser < 1) {
-                    showToast('Pool público insuficiente para alocar pelo menos 1 porta por usuário!', 'alert-circle', 'text-amber-400');
+                    showToast('Pool público insuficiente para alocar 1 porta por usuário.', 'alert-circle', 'text-amber-400');
                     return;
                 }
 
-                if (a10Method === 'use-all-nat-ips') {
-                    // Striped / Interleaved distribution across all NAT IPs:
-                    // Inside User index `i` maps to:
-                    //   natIpIndex = i % totalPublicIPs
-                    //   portBlockIndex = Math.floor(i / totalPublicIPs)
-                    for (let i = 0; i < privatePool.total; i++) {
-                        const natIpIndex = i % publicPool.total;
-                        const portBlockIndex = Math.floor(i / publicPool.total);
+                const unusedPorts = availablePortsPerIp - (portsPerUser * usersPerNatIp);
 
-                        const currentPubIpInt = getIpIntAtOffset(publicPool.segments, natIpIndex);
-                        const currentPrivIpInt = getIpIntAtOffset(privatePool.segments, i);
+                for (let i = 0; i < privatePool.total; i++) {
+                    const natIpIndex = a10Method === 'use-all-nat-ips'
+                        ? (i % publicPool.total)
+                        : Math.floor(i / usersPerNatIp);
+                    const portBlockIndex = a10Method === 'use-all-nat-ips'
+                        ? Math.floor(i / publicPool.total)
+                        : (i % usersPerNatIp);
 
-                        const pStart = startPort + (portBlockIndex * portsPerUser);
-                        const pEnd = pStart + portsPerUser - 1;
+                    const currentPubIpInt = getIpIntAtOffset(publicPool.segments, natIpIndex);
+                    const currentPrivIpInt = getIpIntAtOffset(privatePool.segments, i);
+                    const pStart = startPort + (portBlockIndex * portsPerUser);
+                    const pEnd = pStart + portsPerUser - 1;
 
-                        generatedMapData.push({
-                            id: i + 1,
-                            publicIp: intToIp(currentPubIpInt),
-                            publicIpInt: currentPubIpInt,
-                            pStart: pStart,
-                            pEnd: pEnd,
-                            portRange: `${pStart}-${pEnd}`,
-                            privateIp: intToIp(currentPrivIpInt),
-                            privateIpInt: currentPrivIpInt
-                        });
-                    }
-                } else {
-                    // use-least-nat-ips: Fills all port blocks of NAT IP 0 before moving to NAT IP 1
-                    for (let i = 0; i < privatePool.total; i++) {
-                        const natIpIndex = Math.floor(i / usersPerNatIp);
-                        const portBlockIndex = i % usersPerNatIp;
-
-                        const currentPubIpInt = getIpIntAtOffset(publicPool.segments, natIpIndex);
-                        const currentPrivIpInt = getIpIntAtOffset(privatePool.segments, i);
-
-                        const pStart = startPort + (portBlockIndex * portsPerUser);
-                        const pEnd = pStart + portsPerUser - 1;
-
-                        generatedMapData.push({
-                            id: i + 1,
-                            publicIp: intToIp(currentPubIpInt),
-                            publicIpInt: currentPubIpInt,
-                            pStart: pStart,
-                            pEnd: pEnd,
-                            portRange: `${pStart}-${pEnd}`,
-                            privateIp: intToIp(currentPrivIpInt),
-                            privateIpInt: currentPrivIpInt
-                        });
-                    }
+                    generatedMapData.push({
+                        id: i + 1,
+                        publicIp: intToIp(currentPubIpInt),
+                        publicIpInt: currentPubIpInt,
+                        pStart,
+                        pEnd,
+                        portRange: `${pStart}-${pEnd}`,
+                        privateIp: intToIp(currentPrivIpInt),
+                        privateIpInt: currentPrivIpInt
+                    });
                 }
 
                 parsedPoolsMeta = {
+                    platform: 'a10',
+                    method: a10Method,
                     privateSegments: privatePool.segments,
                     publicSegments: publicPool.segments,
-                    usersPerNatIp: usersPerNatIp,
-                    portsPerUser: portsPerUser
+                    totalPrivate: privatePool.total,
+                    totalPublic: publicPool.total,
+                    usersPerNatIp,
+                    portsPerUser,
+                    startPort,
+                    unusedPorts,
+                    protocol: 'tcpudp'
                 };
 
-                document.getElementById('statPortsPerUser').textContent = portsPerUser.toLocaleString();
-                document.getElementById('statFourthLabel').textContent = 'Proporção (Clientes/IP)';
+                document.getElementById('statPortsPerUser').textContent = portsPerUser.toLocaleString('pt-BR');
+                document.getElementById('statFourthLabel').textContent = 'Proporção (ACOS)';
                 document.getElementById('statCapacity').textContent = `1:${usersPerNatIp}`;
 
                 const warningEl = document.getElementById('capacityWarning');
                 if (portsPerUser < 500) {
-                    document.getElementById('capacityWarningText').innerHTML = `<strong>Alerta de Densidade A10:</strong> Cada assinante receberá apenas <strong>${portsPerUser} portas</strong> (1:${usersPerNatIp}). Recomenda-se manter ao menos 500–1000 portas por cliente.`;
+                    document.getElementById('capacityWarningText').innerHTML =
+                        `<strong>Alerta de Densidade A10:</strong> Cada assinante receberá apenas <strong>${portsPerUser} portas</strong> (1:${usersPerNatIp}). Recomenda-se manter ao menos 500–1.000 portas por cliente.`;
                     warningEl.classList.remove('hidden');
                 } else {
                     warningEl.classList.add('hidden');
                 }
             }
 
-            // Reset filters & sort
+            document.getElementById('statTotalPrivate').textContent = parsedPoolsMeta.totalPrivate.toLocaleString('pt-BR');
+            document.getElementById('statTotalPublic').textContent = parsedPoolsMeta.totalPublic.toLocaleString('pt-BR');
+
+            const ruleInfo = generateScript();
+            document.getElementById('statFifthLabel').textContent = currentPlatform === 'mikrotik' ? 'Sobras / Regras NAT' : 'Sobras de Porta';
+            document.getElementById('statFifthValue').textContent = currentPlatform === 'mikrotik'
+                ? `${parsedPoolsMeta.unusedPorts} sobra · ${ruleInfo.natRules.toLocaleString('pt-BR')} regras`
+                : `${parsedPoolsMeta.unusedPorts} portas/IP`;
+
             columnFilters = { publicIp: null, portRange: null, privateIp: null };
             currentSort = { column: 'id', direction: 'asc' };
+            currentPage = 1;
             updateFilterIcons();
             updateSortIcons();
 
-            // Update Summary Stats
-            document.getElementById('statTotalPrivate').textContent = privatePool.total.toLocaleString();
-            document.getElementById('statTotalPublic').textContent = publicPool.total.toLocaleString();
-
-            // Unhide UI sections
             document.getElementById('statsCard').classList.remove('hidden');
             document.getElementById('outputSection').classList.remove('hidden');
-
             document.getElementById('searchInput').value = '';
 
-            generateScript();
             applyAllFiltersAndSearch();
-            showToast(`Mapa gerado com ${generatedMapData.length.toLocaleString()} mapeamentos!`, 'check-circle', 'text-emerald-400');
+            showToast(`Mapa gerado: ${generatedMapData.length.toLocaleString('pt-BR')} mapeamentos.`, 'check-circle', 'text-emerald-400');
         }
 
-        function switchViewTab(tab) {
-            currentTab = tab;
-            const btnTable = document.getElementById('tabBtnTable');
-            const btnScript = document.getElementById('tabBtnScript');
-            const tableView = document.getElementById('tableView');
-            const scriptView = document.getElementById('scriptView');
-            const searchContainer = document.getElementById('searchContainer');
-            const renderLimitNotice = document.getElementById('renderLimitNotice');
-
-            if (tab === 'table') {
-                btnTable.className = 'px-3 py-1.5 rounded-md bg-white text-slate-800 shadow-sm font-semibold transition';
-                btnScript.className = 'px-3 py-1.5 rounded-md hover:text-slate-900 transition flex items-center gap-1';
-                tableView.classList.remove('hidden');
-                scriptView.classList.add('hidden');
-                searchContainer.classList.remove('hidden');
-                if (activeFilteredData.length > RENDER_LIMIT) renderLimitNotice.classList.remove('hidden');
-            } else {
-                btnScript.className = 'px-3 py-1.5 rounded-md bg-white text-slate-800 shadow-sm font-semibold transition flex items-center gap-1';
-                btnTable.className = 'px-3 py-1.5 rounded-md hover:text-slate-900 transition';
-                scriptView.classList.remove('hidden');
-                tableView.classList.add('hidden');
-                searchContainer.classList.add('hidden');
-                renderLimitNotice.classList.add('hidden');
-            }
-        }
-
+        /* ---- Script Generation (MikroTik bugs fixed + grouped netmap) ---- */
         function generateScript() {
-            if (!generatedMapData || generatedMapData.length === 0) return;
-
-            const platform = document.getElementById('devicePlatform').value;
-            const privateSubnetInput = document.getElementById('privateSubnet').value;
-            const publicSubnetInput = document.getElementById('publicSubnet').value;
+            if (!generatedMapData.length) return { natRules: 0 };
 
             const scriptArea = document.getElementById('scriptArea');
             const scriptDesc = document.getElementById('scriptDescription');
             const scriptTitleInfo = document.getElementById('scriptTitleInfo');
 
-            if (platform === 'mikrotik') {
+            if (currentPlatform === 'mikrotik') {
                 const rosVersion = document.getElementById('rosVersionSelect').value;
+                const ruleMode = document.getElementById('mtkRuleMode').value;
+                const protocol = document.getElementById('mtkProtocol').value;
                 const cgnatOpt = document.getElementById('cgnatInterfaceOption').value;
                 const cgnatName = document.getElementById('cgnatInterfaceName').value.trim();
                 const uplinkOpt = document.getElementById('uplinkOption').value;
                 const uplinkName = document.getElementById('uplinkName').value.trim();
                 const ignoreOpt = document.getElementById('ignoreOption').value;
                 const ignoreData = document.getElementById('ignoreData').value.trim();
+                const ignoreNoTrack = document.getElementById('ignoreNoTrack').checked;
                 const blackholeOpt = document.getElementById('blackholeOption').value;
                 const blackholeIf = document.getElementById('blackholeInterface').value.trim();
                 const jumpChain = document.getElementById('jumpChainName').value.trim() || 'CGNAT';
                 const publicIfNat = document.getElementById('publicInterfaceNat').value.trim();
 
-                scriptTitleInfo.textContent = `Script RouterOS (${rosVersion.toUpperCase()})`;
+                const protos = protocol === 'tcpudp' ? ['tcp', 'udp'] : ['tcp'];
+                const mtkInAttr = (cgnatOpt === 's' && cgnatName)
+                    ? ` in-interface=${cgnatName}`
+                    : (cgnatOpt === 'l' && cgnatName) ? ` in-interface-list=${cgnatName}` : '';
+                const mtkOutAttr = (uplinkOpt === 's' && uplinkName)
+                    ? ` out-interface=${uplinkName}`
+                    : (uplinkOpt === 'l' && uplinkName) ? ` out-interface-list=${uplinkName}` : '';
+                const extraOut = publicIfNat ? ` out-interface=${publicIfNat}` : '';
+
+                const useGroupedNetmap = (
+                    parsedPoolsMeta.method === 'netmap' &&
+                    ruleMode === 'netmap' &&
+                    canUseNetmapGrouping({ segments: parsedPoolsMeta.privateSegments }, { segments: parsedPoolsMeta.publicSegments })
+                );
+
+                scriptTitleInfo.textContent = `Script MikroTik RouterOS (${rosVersion.toUpperCase()})`;
 
                 let script = `# ========================================================\n`;
-                script += `# CGNAT DETERMINISTICO PARA MIKROTIK ROUTEROS (${rosVersion.toUpperCase()})\n`;
-                script += `# Rede Privada: ${privateSubnetInput}\n`;
-                script += `# Bloco Público: ${publicSubnetInput}\n`;
-                script += `# Data de Geração: ${new Date().toLocaleString('pt-BR')}\n`;
-                script += `# Total de Mapeamentos: ${generatedMapData.length}\n`;
+                script += `# CGNAT DETERMINISTICO - MIKROTIK ROUTEROS (${rosVersion.toUpperCase()})\n`;
+                script += `# Metodo: ${parsedPoolsMeta.method} | Regras: ${useGroupedNetmap ? 'netmap agrupado' : 'src-nat individual'}\n`;
+                script += `# Proporcao: 1:${parsedPoolsMeta.usersPerNatIp} | Portas/cliente: ${parsedPoolsMeta.portsPerUser} (inicio ${parsedPoolsMeta.startPort})\n`;
+                script += `# Protocolos: ${protocol === 'tcpudp' ? 'TCP/UDP' : 'TCP'}\n`;
+                script += `# Gerado em: ${new Date().toLocaleString('pt-BR')}\n`;
                 script += `# ========================================================\n\n`;
 
+                // 1. Blackhole routes (RouterOS v6 vs v7 syntax fix)
                 if (blackholeOpt !== 'n') {
-                    script += `# Rota de Proteção de Loop / Blackhole\n`;
-                    script += `/ip route\n`;
+                    script += `# Rota de Blackhole / Protecao contra Loop\n/ip route\n`;
                     parsedPoolsMeta.publicSegments.forEach(seg => {
-                        const dst = seg.raw.includes('/') ? seg.raw : `${seg.startIp}-${seg.endIp}`;
+                        if (!seg.isCidr) {
+                            script += `# AVISO: Range ${seg.raw} nao e CIDR valido para /ip route; ajuste manualmente.\n`;
+                            return;
+                        }
                         if (blackholeOpt === 's') {
-                            script += `add dst-address=${dst} type=blackhole comment="CGNAT - Blackhole Block"\n`;
+                            script += rosVersion === 'v7'
+                                ? `add dst-address=${seg.raw} blackhole comment="CGNAT - Blackhole"\n`
+                                : `add dst-address=${seg.raw} type=blackhole comment="CGNAT - Blackhole"\n`;
                         } else if (blackholeOpt === 'i') {
-                            script += `add dst-address=${dst} type=unreachable comment="CGNAT - Unreachable Block"\n`;
+                            script += rosVersion === 'v7'
+                                ? `add dst-address=${seg.raw} blackhole comment="CGNAT - Unreachable (v7 usa blackhole)"\n`
+                                : `add dst-address=${seg.raw} type=unreachable comment="CGNAT - Unreachable"\n`;
                         } else if (blackholeOpt === 'e' && blackholeIf) {
-                            script += `add dst-address=${dst} gateway=${blackholeIf} comment="CGNAT - Null Route"\n`;
+                            script += `add dst-address=${seg.raw} gateway=${blackholeIf} comment="CGNAT - Null Route"\n`;
                         }
                     });
                     script += `\n`;
                 }
 
-                if (ignoreOpt !== 'n' && ignoreData) {
-                    script += `# Regras de Bypass de Tráfego Local\n`;
-                    script += `/ip firewall nat\n`;
-                    const ignoreList = ignoreData.split(',').map(s => s.trim()).filter(Boolean);
-
-                    ignoreList.forEach(pfx => {
-                        let inAttr = '';
-                        if (ignoreOpt === 's' && cgnatName) inAttr = ` in-interface=${cgnatName}`;
-                        else if (ignoreOpt === 'l' && cgnatName) inAttr = ` in-interface-list=${cgnatName}`;
-
-                        script += `add chain=srcnat action=accept dst-address=${pfx} src-address=${privateSubnetInput}${inAttr} comment="CGNAT - Bypass ${pfx}"\n`;
+                // 2. RAW notrack bypass (previously ignored checkbox fix)
+                if (ignoreOpt !== 'n' && ignoreData && ignoreNoTrack) {
+                    script += `# Bypass em /ip firewall raw (notrack)\n/ip firewall raw\n`;
+                    const items = ignoreData.split(',').map(s => s.trim()).filter(Boolean);
+                    parsedPoolsMeta.privateSegments.forEach(seg => {
+                        const srcAttr = seg.isCidr ? `src-address=${seg.raw}` : `src-address=${seg.startIp}-${seg.endIp}`;
+                        if (ignoreOpt === 'l') {
+                            items.forEach(listName => {
+                                script += `add chain=prerouting action=notrack ${srcAttr} dst-address-list=${listName}${mtkInAttr} comment="CGNAT - NoTrack ${listName}"\n`;
+                            });
+                        } else {
+                            items.forEach(pfx => {
+                                script += `add chain=prerouting action=notrack ${srcAttr} dst-address=${pfx}${mtkInAttr} comment="CGNAT - NoTrack ${pfx}"\n`;
+                            });
+                        }
                     });
                     script += `\n`;
                 }
 
-                script += `# Regra Jump para direcionar tráfego à Chain CGNAT\n`;
+                // 3. NAT bypass rules (fixed ignoreOpt vs cgnatOpt + dst-address-list + multi-segment src-address)
                 script += `/ip firewall nat\n`;
-                let jumpInAttr = '';
-                if (cgnatOpt === 's' && cgnatName) jumpInAttr = ` in-interface=${cgnatName}`;
-                else if (cgnatOpt === 'l' && cgnatName) jumpInAttr = ` in-interface-list=${cgnatName}`;
+                if (ignoreOpt !== 'n' && ignoreData) {
+                    script += `# Regras de Bypass de Trafego Local\n`;
+                    const items = ignoreData.split(',').map(s => s.trim()).filter(Boolean);
+                    parsedPoolsMeta.privateSegments.forEach(seg => {
+                        const srcAttr = seg.isCidr ? `src-address=${seg.raw}` : `src-address=${seg.startIp}-${seg.endIp}`;
+                        if (ignoreOpt === 'l') {
+                            items.forEach(listName => {
+                                script += `add chain=srcnat action=accept ${srcAttr} dst-address-list=${listName}${mtkInAttr} comment="CGNAT - Bypass list ${listName}"\n`;
+                            });
+                        } else {
+                            items.forEach(pfx => {
+                                script += `add chain=srcnat action=accept ${srcAttr} dst-address=${pfx}${mtkInAttr} comment="CGNAT - Bypass ${pfx}"\n`;
+                            });
+                        }
+                    });
+                    script += `\n`;
+                }
 
-                let jumpOutAttr = '';
-                if (uplinkOpt === 's' && uplinkName) jumpOutAttr = ` out-interface=${uplinkName}`;
-                else if (uplinkOpt === 'l' && uplinkName) jumpOutAttr = ` out-interface-list=${uplinkName}`;
-
-                script += `add chain=srcnat action=jump jump-target=${jumpChain} src-address=${privateSubnetInput}${jumpInAttr}${jumpOutAttr} comment="CGNAT - Jump to ${jumpChain}"\n\n`;
-
-                script += `# Regras Determinísticas por Usuário/Porta\n`;
-                let extraOut = publicIfNat ? ` out-interface=${publicIfNat}` : '';
-
-                generatedMapData.forEach((item) => {
-                    const disAttr = rosVersion === 'v6' ? ' disabled=no' : '';
-                    script += `add chain=${jumpChain} action=src-nat protocol=tcp src-address=${item.privateIp}${extraOut} to-addresses=${item.publicIp} to-ports=${item.portRange} comment="CGNAT ${item.privateIp}"${disAttr}\n`;
-                    script += `add chain=${jumpChain} action=src-nat protocol=udp src-address=${item.privateIp}${extraOut} to-addresses=${item.publicIp} to-ports=${item.portRange}${disAttr}\n`;
+                // 4. Jump rules (one per private segment)
+                script += `# Direcionamento para Chain ${jumpChain}\n`;
+                parsedPoolsMeta.privateSegments.forEach(seg => {
+                    const srcAttr = seg.isCidr ? `src-address=${seg.raw}` : `src-address=${seg.startIp}-${seg.endIp}`;
+                    script += `add chain=srcnat action=jump jump-target=${jumpChain} ${srcAttr}${mtkInAttr}${mtkOutAttr} comment="CGNAT - Jump ${jumpChain}"\n`;
                 });
+                script += `\n`;
 
-                scriptDesc.textContent = `* Script de regras sequenciais TCP/UDP otimizado para RouterOS ${rosVersion.toUpperCase()}.`;
+                // 5. Translation rules
+                let natRulesCount = 0;
+                const disAttr = rosVersion === 'v6' ? ' disabled=no' : '';
+
+                if (useGroupedNetmap) {
+                    const pubSeg = parsedPoolsMeta.publicSegments[0];
+                    const privSeg = parsedPoolsMeta.privateSegments[0];
+                    const groupCount = Math.ceil(parsedPoolsMeta.totalPrivate / pubSeg.count);
+                    const groupMask = pubSeg.maskBits;
+
+                    script += `# Regras Deterministicas Agrupadas (action=netmap - ${groupCount} blocos /${groupMask})\n`;
+                    for (let g = 0; g < groupCount; g++) {
+                        const grpStartInt = (privSeg.startInt + (g * pubSeg.count)) >>> 0;
+                        const grpCidr = `${intToIp(grpStartInt)}/${groupMask}`;
+                        const pStart = parsedPoolsMeta.startPort + (g * parsedPoolsMeta.portsPerUser);
+                        const pEnd = pStart + parsedPoolsMeta.portsPerUser - 1;
+                        const portRange = `${pStart}-${pEnd}`;
+
+                        protos.forEach(proto => {
+                            script += `add chain=${jumpChain} action=netmap protocol=${proto} src-address=${grpCidr}${extraOut} to-addresses=${pubSeg.raw} to-ports=${portRange} comment="CGNAT G${g + 1} ${grpCidr} (${portRange})"${disAttr}\n`;
+                            natRulesCount++;
+                        });
+                    }
+                    scriptDesc.textContent = `* Modo netmap agrupado (${natRulesCount} regras NAT) — compatível com RouterOS ${rosVersion.toUpperCase()} e idêntico ao mapa intercalado.`;
+                } else {
+                    if (ruleMode === 'netmap' && parsedPoolsMeta.method === 'netmap') {
+                        script += `# AVISO: Pools com multiplos segmentos/nao alinhados em potencia de 2; usando src-nat individual.\n`;
+                    }
+                    script += `# Regras Deterministicas Individuais (action=src-nat)\n`;
+                    generatedMapData.forEach(item => {
+                        protos.forEach(proto => {
+                            script += `add chain=${jumpChain} action=src-nat protocol=${proto} src-address=${item.privateIp}${extraOut} to-addresses=${item.publicIp} to-ports=${item.portRange} comment="CGNAT ${item.privateIp}"${disAttr}\n`;
+                            natRulesCount++;
+                        });
+                    });
+                    scriptDesc.textContent = `* Modo src-nat individual (${natRulesCount.toLocaleString('pt-BR')} regras NAT) para RouterOS ${rosVersion.toUpperCase()}.`;
+                }
+
                 scriptArea.value = script;
+                return { natRules: natRulesCount };
 
             } else {
-                // A10 Networks ACOS CLI Generation
                 const insideListName = document.getElementById('a10InsideListName').value.trim() || 'Inside_Pool01';
                 const natListName = document.getElementById('a10NatListName').value.trim() || 'Public_Pool01';
                 const a10Method = document.getElementById('a10Method').value;
 
-                scriptTitleInfo.textContent = `Script A10 Networks ACOS (Thunder / AX CLI)`;
+                scriptTitleInfo.textContent = 'Script A10 Networks ACOS (Thunder / AX CLI)';
 
                 let script = `! ========================================================\n`;
                 script += `! CONFIGURACAO CGNAT FIXED-NAT A10 NETWORKS (ACOS)\n`;
                 script += `! Proporcao: 1:${parsedPoolsMeta.usersPerNatIp} (${parsedPoolsMeta.portsPerUser} portas/usuario)\n`;
                 script += `! Metodo: ${a10Method}\n`;
-                script += `! Data: ${new Date().toLocaleString('pt-BR')}\n`;
+                script += `! Gerado em: ${new Date().toLocaleString('pt-BR')}\n`;
                 script += `! ========================================================\n\n`;
 
                 script += `ip-list ${insideListName}\n`;
@@ -1010,29 +1263,368 @@
 
                 script += `cgnv6 fixed-nat inside ip-list ${insideListName} nat ip-list ${natListName} method ${a10Method}\n`;
                 script += `!\n`;
-                script += `! Comando de verificacao no equipamento:\n`;
+                script += `! Verificacao no equipamento:\n`;
                 script += `! show cgnv6 fixed-nat inside-user <IP_PRIVADO>\n`;
                 script += `! show cgnv6 fixed-nat nat-address <IP_PUBLICO>\n`;
 
                 scriptDesc.textContent = '* Sintaxe oficial A10 ACOS (ip-list + cgnv6 fixed-nat).';
                 scriptArea.value = script;
+                return { natRules: 1 };
+            }
+        }
+
+        /* ---- Offline HTML Consultation Report Generator (Works on GitHub Pages) ---- */
+        function exportConsultationHTML() {
+            if (!parsedPoolsMeta.totalPrivate || !parsedPoolsMeta.totalPublic) {
+                showToast('Gere um mapa antes de exportar a consulta HTML.', 'alert-circle', 'text-amber-400');
+                return;
+            }
+
+            const config = {
+                platform: parsedPoolsMeta.platform,
+                method: parsedPoolsMeta.method,
+                protocol: parsedPoolsMeta.protocol,
+                startPort: parsedPoolsMeta.startPort,
+                portsPerUser: parsedPoolsMeta.portsPerUser,
+                usersPerNatIp: parsedPoolsMeta.usersPerNatIp,
+                totalPrivate: parsedPoolsMeta.totalPrivate,
+                totalPublic: parsedPoolsMeta.totalPublic,
+                privateSegments: parsedPoolsMeta.privateSegments.map(s => [s.startInt, s.count]),
+                publicSegments: parsedPoolsMeta.publicSegments.map(s => [s.startInt, s.count]),
+                labelPublic: document.getElementById('publicSubnet').value.trim(),
+                labelPrivate: document.getElementById('privateSubnet').value.trim(),
+                generatedAt: new Date().toLocaleString('pt-BR')
+            };
+
+            const safeJson = JSON.stringify(config).replace(/</g, '\\u003c');
+            const slug = config.labelPublic.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-|-$/g, '') || 'cgnat';
+
+            const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Consulta CGNAT — ${config.labelPublic}</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#0284c7;--accent-bg:#e0f2fe;--head:#0f172a;--head-text:#f8fafc;--th:#f8fafc;--input:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#020617;--card:#0f172a;--text:#f1f5f9;--muted:#94a3b8;--border:#1e293b;--accent:#38bdf8;--accent-bg:rgba(56,189,248,.12);--head:#0b1120;--th:#020617;--input:#020617}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,sans-serif}
+header{background:var(--head);color:var(--head-text);padding:20px 0;border-bottom:1px solid var(--border)}
+.wrap{width:min(940px,calc(100% - 28px));margin:auto}
+h1,h2,p{margin:0}h1{font-size:clamp(1.35rem,4vw,1.9rem)}h2{font-size:1.05rem}
+header p{color:#94a3b8;font-size:13px;margin-top:4px;font-family:ui-monospace,monospace}
+section{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin:16px 0}
+.muted{color:var(--muted);font-size:13px;margin-top:4px}
+form,.row{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:12px}
+.between{justify-content:space-between;align-items:center}
+label{display:grid;gap:4px;font-weight:600;font-size:12px}
+input,button{font:inherit;min-height:38px;border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);background:var(--input)}
+input{font-family:ui-monospace,monospace}
+button{cursor:pointer;font-weight:600;font-size:13px}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+@media (prefers-color-scheme:dark){button.primary{color:#020617}}
+#result{margin-top:14px;border-left:3px solid var(--accent);background:var(--accent-bg);padding:12px;border-radius:6px}
+#privOut{font:700 17px ui-monospace,monospace;max-width:220px}
+.table-wrap{overflow:auto;margin:12px 0;border:1px solid var(--border);border-radius:8px}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+th,td{padding:8px 12px;border-bottom:1px solid var(--border)}
+th{background:var(--th);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+td{font:13px ui-monospace,monospace}
+footer{color:var(--muted);padding:0 0 20px;font-size:12px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Consulta de Portas CGNAT</h1><p id="metaLine"></p></div></header>
+<main class="wrap">
+<section>
+<h2>Localizar IPv4 privado</h2>
+<p class="muted">Informe o IPv4 público e a porta de origem. Protocolos: <strong id="protoLabel"></strong>.</p>
+<form id="lookupForm">
+<label>IPv4 público<input id="pubInput" type="text" placeholder="Ex: 203.0.113.0" spellcheck="false" autocomplete="off" required></label>
+<label>Porta de origem <small id="portHint" class="muted" style="font-weight:400"></small><input id="portInput" type="number" step="1" required></label>
+<button class="primary" type="submit">Consultar</button>
+</form>
+<div id="result" role="status" hidden>
+<div id="matchRow" class="row" style="margin-top:0" hidden>
+<label>IPv4 privado<input id="privOut" readonly></label>
+<button id="copyBtn" type="button">Copiar IPv4</button>
+</div>
+<p id="answerText" style="margin-top:6px"></p>
+</div>
+</section>
+<section>
+<div class="row between" style="margin-top:0">
+<h2>Mapa completo</h2>
+<label>Filtrar IPv4 / porta<input id="filterInput" type="search" placeholder="Ex: 100.64.0.10" spellcheck="false"></label>
+</div>
+<div class="table-wrap">
+<table><thead><tr><th>#</th><th>IPv4 público</th><th>Intervalo de portas</th><th>IPv4 privado</th></tr></thead><tbody id="tbody"></tbody></table>
+</div>
+<div class="row between" style="margin-top:0">
+<span id="pageInfo" class="muted"></span>
+<div><button id="prevBtn" type="button">Anterior</button> <button id="nextBtn" type="button">Próxima</button></div>
+</div>
+</section>
+</main>
+<footer class="wrap" id="footLine"></footer>
+<script>
+(function (cfg) {
+  const $ = (id) => document.getElementById(id);
+  const nf = new Intl.NumberFormat('pt-BR');
+  const pageSize = 50;
+  let page = 0;
+  let filterTerm = '';
+  let filteredIndices = null;
+
+  function intToIp(n) { return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.'); }
+  function parseIp(ip) {
+    if (!/^(?:0|[1-9]\\d{0,2})(?:\\.(?:0|[1-9]\\d{0,2})){3}$/.test(ip)) return null;
+    const o = ip.split('.').map(Number);
+    if (o.some(v => v > 255)) return null;
+    return ((o[0]<<24)|(o[1]<<16)|(o[2]<<8)|o[3])>>>0;
+  }
+  function ipAt(segs, offset) {
+    let rem = offset;
+    for (let i = 0; i < segs.length; i++) {
+      if (rem < segs[i][1]) return (segs[i][0] + rem) >>> 0;
+      rem -= segs[i][1];
+    }
+    return null;
+  }
+  function offsetOf(segs, ipInt) {
+    let acc = 0;
+    for (let i = 0; i < segs.length; i++) {
+      const start = segs[i][0], count = segs[i][1];
+      if (ipInt >= start && ipInt < start + count) return acc + (ipInt - start);
+      acc += count;
+    }
+    return -1;
+  }
+  function mappingAt(i) {
+    let pubIdx, group;
+    if (cfg.platform === 'mikrotik' && cfg.method === 'sequential') {
+      pubIdx = Math.floor(i / cfg.usersPerNatIp);
+      group = i % cfg.usersPerNatIp;
+    } else if (cfg.platform === 'a10' && cfg.method === 'use-least-nat-ips') {
+      pubIdx = Math.floor(i / cfg.usersPerNatIp);
+      group = i % cfg.usersPerNatIp;
+    } else {
+      pubIdx = i % cfg.totalPublic;
+      group = Math.floor(i / cfg.totalPublic);
+    }
+    const pStart = cfg.startPort + group * cfg.portsPerUser;
+    return {
+      pub: intToIp(ipAt(cfg.publicSegments, pubIdx)),
+      priv: intToIp(ipAt(cfg.privateSegments, i)),
+      pStart,
+      pEnd: pStart + cfg.portsPerUser - 1
+    };
+  }
+  function reverseLookup(pubInt, port) {
+    const pubIdx = offsetOf(cfg.publicSegments, pubInt);
+    if (pubIdx < 0) return { error: 'IPv4 público fora do pool deste mapa.' };
+    const maxPort = cfg.startPort + cfg.usersPerNatIp * cfg.portsPerUser - 1;
+    if (isNaN(port) || port < cfg.startPort || port > maxPort) {
+      return { error: 'Porta fora da faixa mapeada (' + cfg.startPort + '–' + maxPort + ').' };
+    }
+    const group = Math.floor((port - cfg.startPort) / cfg.portsPerUser);
+    const privIdx = (cfg.method === 'sequential' || cfg.method === 'use-least-nat-ips')
+      ? pubIdx * cfg.usersPerNatIp + group
+      : group * cfg.totalPublic + pubIdx;
+    if (privIdx < 0 || privIdx >= cfg.totalPrivate) {
+      return { error: 'Combinação IP:Porta não alocada para nenhum assinante.' };
+    }
+    return mappingAt(privIdx);
+  }
+
+  const maxPort = cfg.startPort + cfg.usersPerNatIp * cfg.portsPerUser - 1;
+  $('metaLine').textContent = cfg.platform.toUpperCase() + ' (' + cfg.method + ') · ' + cfg.labelPublic + ' · ' + nf.format(cfg.totalPrivate) + ' IPs privados · ' + nf.format(cfg.portsPerUser) + ' portas/IP';
+  $('protoLabel').textContent = cfg.protocol === 'tcpudp' ? 'TCP e UDP' : 'TCP';
+  $('portInput').min = cfg.startPort;
+  $('portInput').max = maxPort;
+  $('portHint').textContent = '(' + cfg.startPort + '–' + maxPort + ')';
+  $('footLine').textContent = 'Relatório offline gerado em ' + cfg.generatedAt + ' · Pool privado: ' + cfg.labelPrivate + ' · Valide se corresponde às regras ativas no equipamento.';
+
+  function render() {
+    const count = filteredIndices ? filteredIndices.length : cfg.totalPrivate;
+    const start = page * pageSize;
+    const end = Math.min(start + pageSize, count);
+    const tbody = $('tbody');
+    tbody.replaceChildren();
+    for (let p = start; p < end; p++) {
+      const idx = filteredIndices ? filteredIndices[p] : p;
+      const m = mappingAt(idx);
+      const tr = tbody.insertRow();
+      tr.insertCell().textContent = idx + 1;
+      tr.insertCell().textContent = m.pub;
+      tr.insertCell().textContent = m.pStart + '–' + m.pEnd;
+      tr.insertCell().textContent = m.priv;
+    }
+    if (!count) {
+      const td = tbody.insertRow().insertCell();
+      td.colSpan = 4;
+      td.textContent = 'Nenhum registro encontrado.';
+    }
+    $('pageInfo').textContent = count ? nf.format(start + 1) + '–' + nf.format(end) + ' de ' + nf.format(count) : '0 registros';
+    $('prevBtn').disabled = page === 0;
+    $('nextBtn').disabled = end >= count;
+  }
+
+  $('lookupForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ipInt = parseIp($('pubInput').value.trim());
+    const port = $('portInput').valueAsNumber;
+    $('result').hidden = false;
+    $('matchRow').hidden = true;
+    if (ipInt === null) {
+      $('answerText').textContent = 'Informe um endereço IPv4 válido.';
+      return;
+    }
+    const res = reverseLookup(ipInt, port);
+    if (res.error) {
+      $('answerText').textContent = res.error;
+      return;
+    }
+    $('privOut').value = res.priv;
+    $('answerText').textContent = 'Intervalo atribuído: ' + res.pStart + '–' + res.pEnd + ' no IP ' + res.pub + '.';
+    $('matchRow').hidden = false;
+  });
+  $('lookupForm').addEventListener('input', () => { $('result').hidden = true; });
+  $('copyBtn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('privOut').value);
+      $('answerText').textContent = 'IPv4 privado copiado.';
+    } catch (_) {
+      $('privOut').select();
+      $('answerText').textContent = 'IPv4 selecionado. Use Ctrl+C.';
+    }
+  });
+  $('filterInput').addEventListener('input', () => {
+    filterTerm = $('filterInput').value.trim().toLowerCase();
+    if (!filterTerm) {
+      filteredIndices = null;
+    } else {
+      filteredIndices = [];
+      const isNum = /^\\d+$/.test(filterTerm);
+      const numVal = isNum ? parseInt(filterTerm, 10) : -1;
+      for (let i = 0; i < cfg.totalPrivate; i++) {
+        const m = mappingAt(i);
+        if (m.pub.includes(filterTerm) || m.priv.includes(filterTerm) || (isNum && numVal >= m.pStart && numVal <= m.pEnd)) {
+          filteredIndices.push(i);
+        }
+      }
+    }
+    page = 0;
+    render();
+  });
+  $('prevBtn').addEventListener('click', () => { page--; render(); });
+  $('nextBtn').addEventListener('click', () => { page++; render(); });
+  render();
+})(${safeJson});
+<\/script>
+</body>
+</html>`;
+
+            triggerBlobDownload(html, `consulta-cgnat-${slug}.html`, 'text/html;charset=utf-8');
+            showToast(`Consulta offline exportada: consulta-cgnat-${slug}.html`, 'file-search', 'text-sky-400');
+        }
+
+        /* ---- Tabs, Copy & Downloads ---- */
+        function switchViewTab(tab) {
+            currentTab = tab;
+            const btnTable = document.getElementById('tabBtnTable');
+            const btnScript = document.getElementById('tabBtnScript');
+            const tableView = document.getElementById('tableView');
+            const scriptView = document.getElementById('scriptView');
+            const searchContainer = document.getElementById('searchContainer');
+
+            const activeCls = 'px-3 py-1.5 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition flex items-center gap-1.5';
+            const idleCls = 'px-3 py-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition flex items-center gap-1.5';
+
+            if (tab === 'table') {
+                btnTable.className = activeCls;
+                btnScript.className = idleCls;
+                tableView.classList.remove('hidden');
+                scriptView.classList.add('hidden');
+                searchContainer.classList.remove('hidden');
+            } else {
+                btnScript.className = activeCls;
+                btnTable.className = idleCls;
+                scriptView.classList.remove('hidden');
+                tableView.classList.add('hidden');
+                searchContainer.classList.add('hidden');
+            }
+        }
+
+        async function copyText(text, msg) {
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast(msg, 'copy', 'text-emerald-400');
+            } catch (_) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast(msg, 'copy', 'text-emerald-400');
             }
         }
 
         function copyScript() {
-            const scriptArea = document.getElementById('scriptArea');
-            if (!scriptArea.value) return;
-
-            scriptArea.select();
-            document.execCommand('copy');
-            showToast('Script copiado para a área de transferência!', 'copy', 'text-emerald-400');
+            const val = document.getElementById('scriptArea').value;
+            if (!val) return;
+            copyText(val, 'Script copiado para a área de transferência.');
         }
 
+        function downloadScript() {
+            const val = document.getElementById('scriptArea').value;
+            if (!val) return;
+            const ext = currentPlatform === 'mikrotik' ? 'rsc' : 'txt';
+            triggerBlobDownload(val, `cgnat-${currentPlatform}-${new Date().toISOString().slice(0, 10)}.${ext}`, 'text/plain;charset=utf-8');
+            showToast(`Script .${ext} baixado.`, 'download', 'text-sky-400');
+        }
+
+        function triggerBlobDownload(content, filename, mime) {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function exportToCSV() {
+            const dataToExport = activeFilteredData.length > 0 ? activeFilteredData : generatedMapData;
+            if (!dataToExport.length) {
+                showToast('Nenhum dado para exportar.', 'alert-circle', 'text-amber-400');
+                return;
+            }
+            const lines = ['ID,IP Publico,Range de Portas,IP Privado'];
+            for (let i = 0; i < dataToExport.length; i++) {
+                const r = dataToExport[i];
+                lines.push(`${r.id},${r.publicIp},${r.portRange},${r.privateIp}`);
+            }
+            triggerBlobDownload(lines.join('\n') + '\n', `mapa_cgnat_${currentPlatform}_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
+            showToast('CSV exportado com sucesso.', 'download', 'text-emerald-400');
+        }
+
+        /* ---- Reset ---- */
         function resetForm() {
-            document.getElementById('devicePlatform').value = 'mikrotik';
-            document.getElementById('privateSubnet').value = '100.64.0.0/18';
-            document.getElementById('publicSubnet').value = '203.0.113.0/24';
-            document.getElementById('ratioSelect').value = '64';
+            setPlatform('mikrotik');
+            document.getElementById('privateSubnet').value = '100.64.0.0/22';
+            document.getElementById('publicSubnet').value = '203.0.113.0/27';
+            document.getElementById('ratioSelect').value = '32';
+            document.getElementById('mtkMethod').value = 'netmap';
+            document.getElementById('mtkRuleMode').value = 'netmap';
+            document.getElementById('mtkProtocol').value = 'tcpudp';
             document.getElementById('a10Method').value = 'use-all-nat-ips';
             document.getElementById('a10InsideListName').value = 'Inside_Pool01';
             document.getElementById('a10NatListName').value = 'Public_Pool01';
@@ -1051,53 +1643,39 @@
             document.getElementById('publicInterfaceNat').value = '';
             document.getElementById('searchInput').value = '';
 
-            dis_able_interface();
-            dis_able_uplink();
-            dis_able_ignore();
-            dis_able_blackhole();
-            togglePlatformFields();
-
+            syncDisabledFields();
+            updateVendorBadge();
             document.getElementById('statsCard').classList.add('hidden');
             document.getElementById('outputSection').classList.add('hidden');
             generatedMapData = [];
             activeFilteredData = [];
-
             columnFilters = { publicIp: null, portRange: null, privateIp: null };
             currentSort = { column: 'id', direction: 'asc' };
+            currentPage = 1;
             updateFilterIcons();
             updateSortIcons();
-
-            showToast('Campos reiniciados para os valores padrão.', 'rotate-ccw', 'text-indigo-400');
+            showToast('Parâmetros reiniciados.', 'rotate-ccw', 'text-sky-400');
         }
 
+        /* ---- Search, Filter, Sort & Pagination ---- */
         function applyAllFiltersAndSearch() {
             const query = document.getElementById('searchInput').value.trim().toLowerCase();
 
             let result = generatedMapData.filter(item => {
                 if (!query) return true;
-
                 if (query.includes(':')) {
-                    const parts = query.split(':');
-                    const searchIp = parts[0].trim();
-                    const searchPort = parseInt(parts[1].trim(), 10);
-
-                    const matchesIp = item.publicIp.toLowerCase().includes(searchIp) || item.privateIp.toLowerCase().includes(searchIp);
+                    const [rawIp, rawPort] = query.split(':');
+                    const searchIp = (rawIp || '').trim();
+                    const searchPort = parseInt((rawPort || '').trim(), 10);
+                    const matchesIp = item.publicIp.includes(searchIp) || item.privateIp.includes(searchIp);
                     if (isNaN(searchPort)) return matchesIp;
-
-                    const matchesPort = searchPort >= item.pStart && searchPort <= item.pEnd;
-                    return matchesIp && matchesPort;
+                    return matchesIp && searchPort >= item.pStart && searchPort <= item.pEnd;
                 }
-
-                const numericValue = parseInt(query, 10);
-                const isNumeric = !isNaN(numericValue) && /^\d+$/.test(query);
-
-                const matchesText = item.publicIp.toLowerCase().includes(query) ||
-                                    item.privateIp.toLowerCase().includes(query) ||
-                                    item.portRange.includes(query);
-
-                const matchesPortRange = isNumeric && (numericValue >= item.pStart && numericValue <= item.pEnd);
-
-                return matchesText || matchesPortRange;
+                const isNumeric = /^\d+$/.test(query);
+                const numericValue = isNumeric ? parseInt(query, 10) : -1;
+                const matchesText = item.publicIp.includes(query) || item.privateIp.includes(query) || item.portRange.includes(query);
+                const matchesPort = isNumeric && numericValue >= item.pStart && numericValue <= item.pEnd;
+                return matchesText || matchesPort;
             });
 
             ['publicIp', 'portRange', 'privateIp'].forEach(field => {
@@ -1109,17 +1687,29 @@
             result.sort((a, b) => {
                 let valA = a[currentSort.column];
                 let valB = b[currentSort.column];
-
                 if (currentSort.column === 'publicIp') { valA = a.publicIpInt; valB = b.publicIpInt; }
                 if (currentSort.column === 'privateIp') { valA = a.privateIpInt; valB = b.privateIpInt; }
-
                 if (valA < valB) return currentSort.direction === 'asc' ? -1 : 1;
                 if (valA > valB) return currentSort.direction === 'asc' ? 1 : -1;
                 return 0;
             });
 
             activeFilteredData = result;
-            renderTableRows(activeFilteredData);
+            totalPages = Math.max(1, Math.ceil(activeFilteredData.length / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+            renderTableRows();
+        }
+
+        function changePageSize() {
+            pageSize = parseInt(document.getElementById('pageSizeSelect').value, 10);
+            currentPage = 1;
+            totalPages = Math.max(1, Math.ceil(activeFilteredData.length / pageSize));
+            renderTableRows();
+        }
+
+        function goToPage(p) {
+            currentPage = Math.max(1, Math.min(totalPages, p));
+            renderTableRows();
         }
 
         function handleSort(column) {
@@ -1129,23 +1719,20 @@
                 currentSort.column = column;
                 currentSort.direction = 'asc';
             }
-
             updateSortIcons();
             applyAllFiltersAndSearch();
         }
 
         function updateSortIcons() {
-            const cols = ['id', 'publicIp', 'pStart', 'privateIp'];
-            cols.forEach(col => {
+            ['id', 'publicIp', 'pStart', 'privateIp'].forEach(col => {
                 const icon = document.getElementById(`sortIcon_${col}`);
                 if (!icon) return;
-
                 if (currentSort.column === col) {
                     icon.setAttribute('data-lucide', currentSort.direction === 'asc' ? 'arrow-up' : 'arrow-down');
-                    icon.className = 'w-3.5 h-3.5 text-brand-600 font-bold';
+                    icon.className = 'w-3 h-3 vendor-accent-text';
                 } else {
                     icon.setAttribute('data-lucide', 'arrow-up-down');
-                    icon.className = 'w-3.5 h-3.5 text-slate-400';
+                    icon.className = 'w-3 h-3 opacity-60';
                 }
             });
             lucide.createIcons();
@@ -1155,9 +1742,7 @@
             event.stopPropagation();
             const menu = document.getElementById(`filterMenu_${field}`);
             const isHidden = menu.classList.contains('hidden');
-
-            ['publicIp', 'portRange', 'privateIp'].forEach(f => closeFilterMenu(f));
-
+            ['publicIp', 'portRange', 'privateIp'].forEach(closeFilterMenu);
             if (isHidden) {
                 menu.classList.remove('hidden');
                 document.getElementById(`filterSearch_${field}`).value = '';
@@ -1176,7 +1761,6 @@
             container.innerHTML = '';
 
             const uniqueValues = Array.from(new Set(generatedMapData.map(item => item[field])));
-
             if (field === 'publicIp' || field === 'privateIp') {
                 uniqueValues.sort((a, b) => ipToInt(a) - ipToInt(b));
             } else {
@@ -1184,42 +1768,35 @@
             }
 
             const activeSet = columnFilters[field];
-
-            uniqueValues.slice(0, 500).forEach((val) => {
+            uniqueValues.slice(0, 500).forEach(val => {
                 if (searchText && !String(val).toLowerCase().includes(searchText)) return;
-
                 const isChecked = activeSet === null || activeSet.has(val);
                 const label = document.createElement('label');
-                label.className = 'flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded text-slate-700';
-                label.innerHTML = `
-                    <input type="checkbox" data-field="${field}" value="${val}" ${isChecked ? 'checked' : ''} 
-                           class="filter-cb-${field} rounded border-slate-300 text-brand-600 focus:ring-brand-500">
-                    <span class="truncate" title="${val}">${val}</span>
-                `;
+                label.className = 'flex items-center gap-2 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 px-1.5 py-1 rounded';
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.value = val;
+                cb.checked = isChecked;
+                cb.className = `filter-cb-${field} rounded border-slate-300 dark:border-slate-600`;
+                const span = document.createElement('span');
+                span.className = 'truncate';
+                span.textContent = val;
+                label.appendChild(cb);
+                label.appendChild(span);
                 container.appendChild(label);
             });
         }
 
         function selectAllFilter(field, state) {
-            const cbs = document.querySelectorAll(`.filter-cb-${field}`);
-            cbs.forEach(cb => cb.checked = state);
+            document.querySelectorAll(`.filter-cb-${field}`).forEach(cb => { cb.checked = state; });
         }
 
         function applyColumnFilter(field) {
-            const cbs = document.querySelectorAll(`.filter-cb-${field}`);
-            const selectedValues = new Set();
-
-            cbs.forEach(cb => {
-                if (cb.checked) selectedValues.add(cb.value);
-            });
-
-            const uniqueValuesCount = new Set(generatedMapData.map(item => item[field])).size;
-            if (selectedValues.size === uniqueValuesCount || selectedValues.size === 0) {
-                columnFilters[field] = null;
-            } else {
-                columnFilters[field] = selectedValues;
-            }
-
+            const selected = new Set();
+            document.querySelectorAll(`.filter-cb-${field}`).forEach(cb => { if (cb.checked) selected.add(cb.value); });
+            const totalUnique = new Set(generatedMapData.map(item => item[field])).size;
+            columnFilters[field] = (selected.size === totalUnique || selected.size === 0) ? null : selected;
+            currentPage = 1;
             updateFilterIcons();
             closeFilterMenu(field);
             applyAllFiltersAndSearch();
@@ -1229,93 +1806,97 @@
             ['publicIp', 'portRange', 'privateIp'].forEach(field => {
                 const icon = document.getElementById(`filterIcon_${field}`);
                 if (!icon) return;
-
-                if (columnFilters[field] !== null) {
-                    icon.className = 'w-3.5 h-3.5 text-brand-600 fill-brand-600 font-bold';
-                } else {
-                    icon.className = 'w-3.5 h-3.5 text-slate-400';
-                }
+                icon.className = columnFilters[field] !== null ? 'w-3 h-3 vendor-accent-text' : 'w-3 h-3';
             });
             lucide.createIcons();
         }
 
-        function renderTableRows(data) {
+        function renderTableRows() {
             const tbody = document.getElementById('mapTableBody');
             tbody.innerHTML = '';
 
-            const renderCount = Math.min(data.length, RENDER_LIMIT);
+            const total = activeFilteredData.length;
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, total);
             const fragment = document.createDocumentFragment();
 
-            for (let i = 0; i < renderCount; i++) {
-                const item = data[i];
+            for (let i = startIdx; i < endIdx; i++) {
+                const item = activeFilteredData[i];
                 const tr = document.createElement('tr');
-                tr.className = 'hover:bg-indigo-50/50 transition-colors duration-150';
+                tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors';
 
-                tr.innerHTML = `
-                    <td class="py-2.5 px-4 text-xs text-slate-400 border-b border-slate-100">${item.id}</td>
-                    <td class="py-2.5 px-4 font-semibold text-slate-700 border-b border-slate-100">${item.publicIp}</td>
-                    <td class="py-2.5 px-4 text-brand-700 font-bold border-b border-slate-100">
-                        <span class="bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded text-xs">${item.portRange}</span>
-                    </td>
-                    <td class="py-2.5 px-4 text-slate-800 border-b border-slate-100">${item.privateIp}</td>
-                `;
+                const tdId = document.createElement('td');
+                tdId.className = 'py-2 px-4 text-slate-400 text-[11px]';
+                tdId.textContent = item.id;
+
+                const tdPub = document.createElement('td');
+                tdPub.className = 'py-2 px-4 font-semibold';
+                tdPub.textContent = item.publicIp;
+
+                const tdPort = document.createElement('td');
+                tdPort.className = 'py-2 px-4';
+                const badge = document.createElement('span');
+                badge.className = 'px-2 py-0.5 rounded text-xs font-semibold vendor-badge';
+                badge.textContent = item.portRange;
+                tdPort.appendChild(badge);
+
+                const tdPriv = document.createElement('td');
+                tdPriv.className = 'py-2 px-4';
+                tdPriv.textContent = item.privateIp;
+
+                const tdAct = document.createElement('td');
+                tdAct.className = 'py-2 px-4 text-right';
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.title = 'Copiar mapeamento';
+                copyBtn.className = 'p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-white transition';
+                copyBtn.innerHTML = '<i data-lucide="copy" class="w-3.5 h-3.5"></i>';
+                copyBtn.addEventListener('click', () => {
+                    copyText(`${item.publicIp}:${item.portRange} -> ${item.privateIp}`, 'Linha copiada.');
+                });
+                tdAct.appendChild(copyBtn);
+
+                tr.append(tdId, tdPub, tdPort, tdPriv, tdAct);
+                fragment.appendChild(tr);
+            }
+
+            if (total === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 5;
+                td.className = 'py-8 text-center text-slate-500 font-sans text-xs';
+                td.textContent = 'Nenhum mapeamento corresponde ao filtro atual.';
+                tr.appendChild(td);
                 fragment.appendChild(tr);
             }
 
             tbody.appendChild(fragment);
 
-            document.getElementById('tableSubCount').textContent = `Exibindo ${renderCount.toLocaleString()} de ${data.length.toLocaleString()} mapeamentos`;
-
-            const limitNotice = document.getElementById('renderLimitNotice');
-            if (data.length > RENDER_LIMIT) {
-                limitNotice.classList.remove('hidden');
-            } else {
-                limitNotice.classList.add('hidden');
-            }
+            document.getElementById('tableSubCount').textContent = `${total.toLocaleString('pt-BR')} registros`;
+            document.getElementById('pageRangeInfo').textContent = total
+                ? `${(startIdx + 1).toLocaleString('pt-BR')}–${endIdx.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`
+                : '0–0 de 0';
+            document.getElementById('pageNumberInfo').textContent = `${currentPage} / ${totalPages}`;
+            document.getElementById('btnFirstPage').disabled = currentPage <= 1;
+            document.getElementById('btnPrevPage').disabled = currentPage <= 1;
+            document.getElementById('btnNextPage').disabled = currentPage >= totalPages;
+            document.getElementById('btnLastPage').disabled = currentPage >= totalPages;
 
             lucide.createIcons();
-        }
-
-        function exportToCSV() {
-            const dataToExport = activeFilteredData.length > 0 ? activeFilteredData : generatedMapData;
-
-            if (!dataToExport || dataToExport.length === 0) {
-                showToast('Nenhum dado para exportar.', 'alert-circle', 'text-amber-400');
-                return;
-            }
-
-            let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "ID,IP Publico,Range de Portas,IP Privado\n";
-
-            dataToExport.forEach(row => {
-                csvContent += `${row.id},${row.publicIp},${row.portRange},${row.privateIp}\n`;
-            });
-
-            const encodedUri = encodeURI(csvContent);
-            const link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", `mapa_cgnat_${new Date().toISOString().slice(0,10)}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-
-            showToast('Download do arquivo CSV iniciado!', 'download', 'text-blue-400');
         }
 
         function showToast(message, iconName = 'check-circle', iconColorClass = 'text-emerald-400') {
             const toast = document.getElementById('toast');
-            const toastMessage = document.getElementById('toastMessage');
-            const toastIcon = document.getElementById('toastIcon');
-
-            toastMessage.textContent = message;
-            toastIcon.setAttribute('data-lucide', iconName);
-            toastIcon.className = `w-5 h-5 ${iconColorClass}`;
+            document.getElementById('toastMessage').textContent = message;
+            const icon = document.getElementById('toastIcon');
+            icon.setAttribute('data-lucide', iconName);
+            icon.className = `w-4 h-4 ${iconColorClass}`;
             lucide.createIcons();
 
             toast.classList.remove('translate-y-20', 'opacity-0');
             toast.classList.add('translate-y-0', 'opacity-100');
-
-            setTimeout(() => {
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
                 toast.classList.remove('translate-y-0', 'opacity-100');
                 toast.classList.add('translate-y-20', 'opacity-0');
             }, 3000);
