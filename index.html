@@ -815,7 +815,7 @@
                 });
             }
             if (fieldId === 'mtkMethod' || fieldId === 'a10Method') updateVendorBadge();
-            if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption') {
+            if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption' || fieldId === 'rosVersionSelect') {
                 syncDisabledFields();
             }
         }
@@ -840,11 +840,13 @@
             document.getElementById('ignoreNoTrack').disabled = ignDisabled;
             document.getElementById('blackholeInterface').disabled = document.getElementById('blackholeOption').value !== 'e';
             const ftDisabled = document.getElementById('fasttrackOption').value === 'n';
+            const isV7 = document.getElementById('rosVersionSelect').value === 'v7';
+            const hwDisabled = ftDisabled || !isV7;
             const hwChk = document.getElementById('fasttrackHwOffload');
-            hwChk.disabled = ftDisabled;
+            hwChk.disabled = hwDisabled;
             const hwGroup = document.querySelector('[data-seg-for="fasttrackHwOffload"]');
             if (hwGroup) {
-                hwGroup.querySelectorAll('.seg-btn').forEach(btn => { btn.disabled = ftDisabled; });
+                hwGroup.querySelectorAll('.seg-btn').forEach(btn => { btn.disabled = hwDisabled; });
             }
         }
 
@@ -1292,9 +1294,9 @@
                     script += `\n`;
                 }
 
-                // 2. FastTrack filter rules
+                // 2. FastTrack filter rules (hw-offload is RouterOS v7 only)
                 if (fasttrackOpt === 's') {
-                    const hwOffload = document.getElementById('fasttrackHwOffload').checked ? ' hw-offload=yes' : '';
+                    const hwOffload = (rosVersion === 'v7' && document.getElementById('fasttrackHwOffload').checked) ? ' hw-offload=yes' : '';
                     script += `# FASTTRACK\n`;
                     script += `${cmd.filter} chain=forward action=fasttrack-connection connection-state=established,related${hwOffload}\n`;
                     script += `${cmd.filter} chain=forward action=accept connection-state=established,related\n\n`;
