@@ -490,26 +490,18 @@
                 </summary>
 
                 <div class="px-5 pb-5 pt-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <!-- MikroTik Allocation Mode -->
-                        <div class="mtk-field">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Algoritmo de Alocação</span>
+                        <!-- MikroTik Unified Mapping Mode -->
+                        <div class="mtk-field sm:col-span-2">
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Modo de Mapeamento</span>
+                            <input type="hidden" id="mtkMappingMode" value="netmap-grouped">
                             <input type="hidden" id="mtkMethod" value="netmap">
-                            <div class="seg-group" role="radiogroup" aria-label="Algoritmo de Alocação" data-seg-for="mtkMethod">
-                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap" onclick="setSegmented('mtkMethod', 'netmap')">Netmap</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="sequential" onclick="setSegmented('mtkMethod', 'sequential')">Sequencial</button>
-                            </div>
-                            <p class="text-[10px] text-slate-500 mt-1">Netmap distribui o grupo /N em todo o pool.</p>
-                        </div>
-
-                        <!-- MikroTik Rule Style -->
-                        <div class="mtk-field">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Formato das Regras no Script</span>
                             <input type="hidden" id="mtkRuleMode" value="netmap">
-                            <div class="seg-group" role="radiogroup" aria-label="Formato das Regras" data-seg-for="mtkRuleMode">
-                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap" onclick="setSegmented('mtkRuleMode', 'netmap')">netmap</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="srcnat" onclick="setSegmented('mtkRuleMode', 'srcnat')">src-nat</button>
+                            <div class="seg-group" role="radiogroup" aria-label="Modo de Mapeamento MikroTik" data-seg-for="mtkMappingMode">
+                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap-grouped" onclick="setSegmented('mtkMappingMode', 'netmap-grouped')">Netmap Agrupado</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="netmap-srcnat" onclick="setSegmented('mtkMappingMode', 'netmap-srcnat')">Intercalado (src-nat)</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="sequential-srcnat" onclick="setSegmented('mtkMappingMode', 'sequential-srcnat')">Sequencial (src-nat)</button>
                             </div>
-                            <p class="text-[10px] text-slate-500 mt-1">Agrupado reduz drasticamente a carga de CPU.</p>
+                            <p class="text-[10px] text-slate-500 mt-1">Padrão: Netmap Agrupado (intercalado em sub-chains <code>action=netmap</code>, menos regras e menor carga de CPU).</p>
                         </div>
 
                         <!-- In-Interface -->
@@ -1272,6 +1264,21 @@
                 group.querySelectorAll('.seg-btn').forEach(btn => {
                     btn.setAttribute('aria-checked', btn.dataset.value === value ? 'true' : 'false');
                 });
+            }
+            if (fieldId === 'mtkMappingMode') {
+                const methodEl = document.getElementById('mtkMethod');
+                const ruleEl = document.getElementById('mtkRuleMode');
+                if (value === 'netmap-grouped') {
+                    if (methodEl) methodEl.value = 'netmap';
+                    if (ruleEl) ruleEl.value = 'netmap';
+                } else if (value === 'netmap-srcnat') {
+                    if (methodEl) methodEl.value = 'netmap';
+                    if (ruleEl) ruleEl.value = 'srcnat';
+                } else {
+                    if (methodEl) methodEl.value = 'sequential';
+                    if (ruleEl) ruleEl.value = 'srcnat';
+                }
+                updateVendorBadge();
             }
             if (fieldId === 'mtkMethod' || fieldId === 'a10Method' || fieldId === 'hwPlatform') updateVendorBadge();
             if (fieldId === 'ignoreOption') {
@@ -2810,8 +2817,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('privateSubnet').value = '100.64.0.0/22';
             document.getElementById('publicSubnet').value = '203.0.113.0/27';
             document.getElementById('ratioSelect').value = '32';
-            setSegmented('mtkMethod', 'netmap');
-            setSegmented('mtkRuleMode', 'netmap');
+            setSegmented('mtkMappingMode', 'netmap-grouped');
             setSegmented('mtkProtocol', 'tcpudp');
             setSegmented('a10Method', 'use-all-nat-ips');
             document.getElementById('a10InsideListName').value = 'Inside_Pool01';
