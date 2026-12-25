@@ -76,6 +76,20 @@
             --accent-border: rgba(248, 113, 113, 0.38);
             --accent-text: #f87171;
         }
+        [data-vendor="linux"] {
+            --accent: #d97706;
+            --accent-hover: #b45309;
+            --accent-soft: rgba(217, 119, 6, 0.12);
+            --accent-border: rgba(217, 119, 6, 0.35);
+            --accent-text: #b45309;
+        }
+        html.dark [data-vendor="linux"] {
+            --accent: #fbbf24;
+            --accent-hover: #f59e0b;
+            --accent-soft: rgba(251, 191, 36, 0.14);
+            --accent-border: rgba(251, 191, 36, 0.38);
+            --accent-text: #fbbf24;
+        }
 
         .vendor-btn-primary {
             background-color: var(--accent);
@@ -192,6 +206,11 @@
                         <span class="w-2 h-2 rounded-full bg-red-500 opacity-50"></span>
                         <span>Huawei</span>
                     </button>
+                    <button type="button" id="vendorBtnLinux" role="tab" aria-selected="false" onclick="setPlatform('linux')"
+                            class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
+                        <span class="w-2 h-2 rounded-full bg-amber-500 opacity-50"></span>
+                        <span>Linux</span>
+                    </button>
                 </div>
 
                 <!-- Theme Toggle -->
@@ -304,6 +323,23 @@
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1"><code>port-size</code> (VSUP) / <code>port-block-size</code> (USG).</p>
                     </div>
 
+                    <!-- Linux Ratio -->
+                    <div class="linux-field hidden">
+                        <label for="linuxRatioSelect" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Clientes por IP Público
+                        </label>
+                        <select id="linuxRatioSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm vendor-ring transition">
+                            <option value="4">4 clientes (~16.128 portas)</option>
+                            <option value="8">8 clientes (~8.064 portas)</option>
+                            <option value="16">16 clientes (~4.032 portas)</option>
+                            <option value="32" selected>32 clientes (~2.016 portas)</option>
+                            <option value="64">64 clientes (~1.008 portas)</option>
+                            <option value="128">128 clientes (~504 portas) ⚠</option>
+                            <option value="256">256 clientes (~252 portas) ⚠</option>
+                        </select>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Assinantes por IPv4 público (SNAT determinístico).</p>
+                    </div>
+
                     <!-- Start Port -->
                     <div>
                         <label for="startPort" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
@@ -349,6 +385,23 @@
                             <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="0" title="FastTrack via CPU (para roteadores sem switch chip compatível)" onclick="setHwOffload(false)">Não</button>
                         </div>
                         <p id="hwOffloadHelp" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Requer switch chip compatível (v7).</p>
+                    </div>
+                </div>
+
+                <!-- Always-Visible Linux Quick Controls -->
+                <div class="linux-field hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                        <span class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Protocolos Mapeados</span>
+                        <input type="hidden" id="linuxProtocol" value="tcpudp">
+                        <div class="seg-group" role="radiogroup" aria-label="Protocolos Linux nftables" data-seg-for="linuxProtocol">
+                            <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="tcpudp" onclick="setSegmented('linuxProtocol', 'tcpudp')">TCP e UDP</button>
+                            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="tcp" onclick="setSegmented('linuxProtocol', 'tcp')">Só TCP</button>
+                        </div>
+                    </div>
+                    <div class="flex items-end">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                            Tradução de origem (<code>snat</code>) em <code>nftables</code> por bloco IPv4, usando <code>vmap @assinantes</code> e fallback sem faixa de porta.
+                        </p>
                     </div>
                 </div>
 
@@ -576,6 +629,26 @@
                                 <input type="text" id="hwDstZone" value="untrust" title="Zona destino (USG)"
                                        class="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
                             </div>
+                        </div>
+
+                        <!-- Linux nftables Exclude Destination -->
+                        <div class="linux-field hidden">
+                            <label for="nftExclude" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Destino sem NAT (opcional)
+                            </label>
+                            <input type="text" id="nftExclude" placeholder="Ex: 192.0.2.0/24 ou 192.0.2.15" spellcheck="false"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Gera filtro <code>ip daddr != &lt;prefixo&gt;</code> na chain <code>postrouting</code>.</p>
+                        </div>
+
+                        <!-- Linux nftables Outgoing Interface -->
+                        <div class="linux-field hidden">
+                            <label for="nftUplink" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Interface de saída (opcional)
+                            </label>
+                            <input type="text" id="nftUplink" placeholder="Ex: enp1s0, bond0.100, ppp0" spellcheck="false"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Gera filtro <code>oifname "&lt;iface&gt;"</code> (máx. 15 caracteres).</p>
                         </div>
                     </div>
                 </details>
@@ -878,6 +951,19 @@
                         <li><strong>Validação:</strong> VSUP usa <code>display nat instance</code> e <code>display traffic-policy applied-record</code>; USG usa <code>display nat static-mapping &lt;id&gt;</code>.</li>
                     </ul>
                 </div>
+
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2 linux-field hidden md:col-span-2">
+                    <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5 vendor-accent-text"></i>
+                        3. Boas Práticas — Linux (nftables)
+                    </h3>
+                    <ul class="list-disc pl-4 space-y-1 text-[11px]">
+                        <li><strong>Validação antes de aplicar:</strong> execute <code>nft -c -f cgnat-linux.nft</code> para validar sintaxe e semântica sem alterar o kernel.</li>
+                        <li><strong>Encaminhamento &amp; roteamento:</strong> confirme <code>net.ipv4.ip_forward = 1</code>, as rotas de retorno do bloco público e a prioridade da chain <code>postrouting</code> (<code>srcnat - 5</code>).</li>
+                        <li><strong>Tabela única:</strong> o comando <code>create table ip ...</code> evita sobrescrita acidental; para atualizar regras existentes, revise ou recrie a tabela manualmente.</li>
+                        <li><strong>Alinhamento do bloco privado:</strong> para blocos públicos maiores que <code>/32</code>, o IP privado inicial deve estar alinhado ao tamanho do bloco público para que a expressão bitwise <code>(ip saddr &amp; mask | publico)</code> corresponda exatamente ao mapa.</li>
+                    </ul>
+                </div>
             </div>
         </details>
     </main>
@@ -995,14 +1081,17 @@
             const btnMtk = document.getElementById('vendorBtnMikrotik');
             const btnA10 = document.getElementById('vendorBtnA10');
             const btnHw = document.getElementById('vendorBtnHuawei');
+            const btnLinux = document.getElementById('vendorBtnLinux');
             const mtkFields = document.querySelectorAll('.mtk-field');
             const a10Fields = document.querySelectorAll('.a10-field');
             const hwFields = document.querySelectorAll('.hw-field');
+            const linuxFields = document.querySelectorAll('.linux-field');
 
             const idleBtn = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
             btnMtk.setAttribute('aria-selected', platform === 'mikrotik' ? 'true' : 'false');
             btnA10.setAttribute('aria-selected', platform === 'a10' ? 'true' : 'false');
             btnHw.setAttribute('aria-selected', platform === 'huawei' ? 'true' : 'false');
+            btnLinux.setAttribute('aria-selected', platform === 'linux' ? 'true' : 'false');
             btnMtk.className = platform === 'mikrotik'
                 ? 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-sm'
                 : idleBtn;
@@ -1012,13 +1101,18 @@
             btnHw.className = platform === 'huawei'
                 ? 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-red-700 dark:text-red-400 shadow-sm'
                 : idleBtn;
+            btnLinux.className = platform === 'linux'
+                ? 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-amber-700 dark:text-amber-400 shadow-sm'
+                : idleBtn;
             btnMtk.querySelector('span').className = platform === 'mikrotik' ? 'w-2 h-2 rounded-full bg-sky-500' : 'w-2 h-2 rounded-full bg-sky-500 opacity-50';
             btnA10.querySelector('span').className = platform === 'a10' ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-emerald-500 opacity-50';
             btnHw.querySelector('span').className = platform === 'huawei' ? 'w-2 h-2 rounded-full bg-red-500' : 'w-2 h-2 rounded-full bg-red-500 opacity-50';
+            btnLinux.querySelector('span').className = platform === 'linux' ? 'w-2 h-2 rounded-full bg-amber-500' : 'w-2 h-2 rounded-full bg-amber-500 opacity-50';
 
             mtkFields.forEach(el => el.classList.toggle('hidden', platform !== 'mikrotik'));
             a10Fields.forEach(el => el.classList.toggle('hidden', platform !== 'a10'));
             hwFields.forEach(el => el.classList.toggle('hidden', platform !== 'huawei'));
+            linuxFields.forEach(el => el.classList.toggle('hidden', platform !== 'linux'));
 
             if (platform === 'mikrotik') {
                 document.getElementById('advVendorLabel').textContent = 'MikroTik RouterOS';
@@ -1026,9 +1120,12 @@
             } else if (platform === 'a10') {
                 document.getElementById('advVendorLabel').textContent = 'A10 Networks ACOS';
                 document.getElementById('scriptExtLabel').textContent = '.txt';
-            } else {
+            } else if (platform === 'huawei') {
                 document.getElementById('advVendorLabel').textContent = 'Huawei VSUP / USG';
                 document.getElementById('scriptExtLabel').textContent = '.txt';
+            } else {
+                document.getElementById('advVendorLabel').textContent = 'Linux (nftables)';
+                document.getElementById('scriptExtLabel').textContent = '.nft';
             }
             updateVendorBadge();
             validateInsideCompatibilityLive();
@@ -1045,11 +1142,13 @@
             } else if (currentPlatform === 'a10') {
                 const m = document.getElementById('a10Method').value;
                 badge.textContent = `A10 ACOS · ${m}`;
-            } else {
+            } else if (currentPlatform === 'huawei') {
                 const hp = document.getElementById('hwPlatform').value;
                 badge.textContent = hp === 'usg'
                     ? 'Huawei USG6000F · Static Mapping'
                     : 'Huawei VSUP (VRP) · Static Mapping';
+            } else {
+                badge.textContent = 'Linux · nftables SNAT Determinístico';
             }
         }
 
@@ -1490,7 +1589,7 @@
                 } else {
                     warningEl.classList.add('hidden');
                 }
-            } else {
+            } else if (currentPlatform === 'huawei') {
                 // Huawei Static Mapping (VSUP / USG6000F)
                 clearInlineError();
                 const hwPlatform = document.getElementById('hwPlatform').value || 'vsup';
@@ -1566,6 +1665,164 @@
                 if (portSize < 512) {
                     document.getElementById('capacityWarningText').innerHTML =
                         `<strong>Atenção:</strong> Bloco de <strong>${portSize} portas</strong> por usuário é reduzido; valide o perfil de sessões simultâneas antes de implantar.`;
+                    warningEl.classList.remove('hidden');
+                } else {
+                    warningEl.classList.add('hidden');
+                }
+            } else {
+                // Linux nftables SNAT determinístico
+                clearInlineError();
+                const clients = parseInt(document.getElementById('linuxRatioSelect').value, 10);
+                const protocol = document.getElementById('linuxProtocol').value || 'tcpudp';
+                const nftExclude = document.getElementById('nftExclude').value.trim();
+                const nftUplink = document.getElementById('nftUplink').value.trim();
+
+                if (isNaN(clients) || clients < 1 || clients > availablePortsPerIp) {
+                    showInlineError(`Proporção inválida: ${clients} clientes excede as ${availablePortsPerIp.toLocaleString('pt-BR')} portas disponíveis a partir de ${startPort}.`);
+                    showToast('Proporção inválida!', 'alert-circle', 'text-rose-400');
+                    return;
+                }
+
+                // Linux nftables exige um único bloco público CIDR contíguo
+                if (publicPool.segments.length !== 1 || !publicPool.segments[0].isCidr) {
+                    showInlineError('No modo Linux (nftables), informe exatamente um único bloco público no formato CIDR (ex: 203.0.113.0/27).');
+                    showToast('Bloco público deve ser CIDR único!', 'alert-circle', 'text-rose-400');
+                    return;
+                }
+                const pubSeg = publicPool.segments[0];
+                const pubTokenRaw = publicSubnetInput.trim().split('/')[0].trim();
+                if (isValidIp(pubTokenRaw) && ipToInt(pubTokenRaw) !== pubSeg.startInt) {
+                    showInlineError(`O bloco público deve começar no endereço de rede. Use ${pubSeg.startIp}/${pubSeg.maskBits}.`);
+                    showToast('Use o endereço de rede público!', 'alert-circle', 'text-rose-400');
+                    return;
+                }
+
+                const blockSize = pubSeg.count;
+                const mask = pubSeg.maskBits;
+                const requiredPrivate = blockSize * clients;
+
+                // Validação da rede privada (IP inicial único ou CIDR compatível)
+                const isSinglePrivIp = isValidIp(privateSubnetInput.trim());
+                let privStartInt;
+                let effectivePrivPool;
+
+                if (isSinglePrivIp) {
+                    privStartInt = ipToInt(privateSubnetInput.trim());
+                    if (privStartInt + requiredPrivate - 1 > 0xFFFFFFFF) {
+                        showInlineError(`A faixa de assinantes ultrapassaria 255.255.255.255 a partir de ${privateSubnetInput.trim()}.`);
+                        showToast('Faixa privada fora do limite IPv4!', 'alert-circle', 'text-rose-400');
+                        return;
+                    }
+                    effectivePrivPool = {
+                        total: requiredPrivate,
+                        segments: [{
+                            startInt: privStartInt,
+                            endInt: (privStartInt + requiredPrivate - 1) >>> 0,
+                            count: requiredPrivate,
+                            maskBits: null,
+                            isCidr: false,
+                            startIp: intToIp(privStartInt),
+                            endIp: intToIp((privStartInt + requiredPrivate - 1) >>> 0),
+                            raw: `${intToIp(privStartInt)}-${intToIp((privStartInt + requiredPrivate - 1) >>> 0)}`
+                        }]
+                    };
+                } else {
+                    if (privatePool.segments.length !== 1 || privatePool.total !== requiredPrivate) {
+                        showInlineError(`Capacidade incompatível: o bloco público /${mask} (${blockSize} IPs) × ${clients} clientes requer exatamente ${requiredPrivate.toLocaleString('pt-BR')} IPs privados (informado ${privatePool.total.toLocaleString('pt-BR')}).`);
+                        showToast('Bloco privado incompatível!', 'alert-circle', 'text-rose-400');
+                        return;
+                    }
+                    privStartInt = privatePool.segments[0].startInt;
+                    effectivePrivPool = privatePool;
+                }
+
+                // Alinhamento obrigatório para que (ip saddr & (size - 1) | publicIp) corresponda ao mapa
+                if (blockSize > 1 && ((privStartInt & (blockSize - 1)) >>> 0) !== 0) {
+                    const alignedStart = (privStartInt & ~(blockSize - 1)) >>> 0;
+                    showInlineError(`Para bloco público /${mask} (${blockSize} IPs), o IP privado inicial deve ser múltiplo de ${blockSize} para que a expressão bitwise no nftables coincida com o mapa. Sugestão: ${intToIp(alignedStart)}.`);
+                    showToast('IP privado desalinhado!', 'alert-circle', 'text-rose-400');
+                    return;
+                }
+
+                // Validação opcional de destino sem NAT (IPv4 ou CIDR alinhado)
+                if (nftExclude) {
+                    if (nftExclude.includes('/')) {
+                        const parts = nftExclude.split('/');
+                        const exMask = parts.length === 2 ? Number(parts[1]) : NaN;
+                        if (parts.length !== 2 || !isValidIp(parts[0]) || !/^\d+$/.test(parts[1]) || exMask < 0 || exMask > 32) {
+                            showInlineError('Destino sem NAT inválido. Informe um IPv4 ou prefixo CIDR (ex: 192.0.2.15 ou 192.0.2.0/24).');
+                            showToast('Destino sem NAT inválido!', 'alert-circle', 'text-rose-400');
+                            return;
+                        }
+                        const exAddr = ipToInt(parts[0]);
+                        const exMaskBits = exMask === 0 ? 0 : (~0 << (32 - exMask)) >>> 0;
+                        const exNet = (exAddr & exMaskBits) >>> 0;
+                        if (exAddr !== exNet) {
+                            showInlineError(`Para excluir uma rede inteira, o prefixo deve começar no endereço de rede. Use ${intToIp(exNet)}/${exMask}.`);
+                            showToast('Use o início da rede em Destino sem NAT!', 'alert-circle', 'text-rose-400');
+                            return;
+                        }
+                    } else if (!isValidIp(nftExclude)) {
+                        showInlineError('Destino sem NAT inválido. Informe um IPv4 ou prefixo CIDR (ex: 192.0.2.15 ou 192.0.2.0/24).');
+                        showToast('Destino sem NAT inválido!', 'alert-circle', 'text-rose-400');
+                        return;
+                    }
+                }
+
+                // Validação opcional de interface de saída
+                if (nftUplink && !/^[A-Za-z0-9_.:-]{1,15}$/.test(nftUplink)) {
+                    showInlineError('Interface de saída inválida. Use até 15 caracteres com letras, números, ponto, hífen, sublinhado ou dois-pontos (ex: enp1s0, bond0.100, ppp0).');
+                    showToast('Interface de saída inválida!', 'alert-circle', 'text-rose-400');
+                    return;
+                }
+
+                const portsPerUser = Math.floor(availablePortsPerIp / clients);
+                const unusedPorts = availablePortsPerIp - (portsPerUser * clients);
+
+                for (let i = 0; i < requiredPrivate; i++) {
+                    const group = Math.floor(i / blockSize);
+                    const pStart = startPort + (group * portsPerUser);
+                    const pEnd = pStart + portsPerUser - 1;
+                    const currentPubIpInt = (pubSeg.startInt + (i % blockSize)) >>> 0;
+                    const currentPrivIpInt = (privStartInt + i) >>> 0;
+
+                    generatedMapData.push({
+                        id: i + 1,
+                        publicIp: intToIp(currentPubIpInt),
+                        publicIpInt: currentPubIpInt,
+                        pStart,
+                        pEnd,
+                        portRange: `${pStart}-${pEnd}`,
+                        privateIp: intToIp(currentPrivIpInt),
+                        privateIpInt: currentPrivIpInt
+                    });
+                }
+
+                parsedPoolsMeta = {
+                    platform: 'linux',
+                    method: 'nftables-snat',
+                    privateSegments: effectivePrivPool.segments,
+                    publicSegments: publicPool.segments,
+                    totalPrivate: requiredPrivate,
+                    totalPublic: blockSize,
+                    publicMask: mask,
+                    usersPerNatIp: clients,
+                    portsPerUser,
+                    startPort,
+                    unusedPorts,
+                    protocol,
+                    nftExclude,
+                    nftUplink
+                };
+
+                document.getElementById('statPortsPerUser').textContent = portsPerUser.toLocaleString('pt-BR');
+                document.getElementById('statFourthLabel').textContent = 'Proporção (nftables)';
+                document.getElementById('statCapacity').textContent = `1:${clients} (${mask === 32 ? '/32' : '/' + mask})`;
+
+                const warningEl = document.getElementById('capacityWarning');
+                if (portsPerUser < 500) {
+                    document.getElementById('capacityWarningText').innerHTML =
+                        `<strong>Atenção:</strong> Cada assinante receberá apenas <strong>${portsPerUser} portas</strong> (1:${clients}). Recomenda-se manter ao menos 500–1.000 portas por cliente.`;
                     warningEl.classList.remove('hidden');
                 } else {
                     warningEl.classList.add('hidden');
@@ -1889,7 +2146,7 @@
                 scriptDesc.textContent = '* Sintaxe oficial A10 ACOS (ip-list + cgnv6 fixed-nat).';
                 scriptArea.value = script;
                 return { natRules: 1 };
-            } else {
+            } else if (currentPlatform === 'huawei') {
                 // Huawei Static Mapping CLI (VSUP VRP / USG6000F V600R)
                 const hwPlatform = parsedPoolsMeta.hwPlatform || document.getElementById('hwPlatform').value || 'vsup';
                 const mapId = document.getElementById('hwMappingId').value.trim() || '1';
@@ -2022,6 +2279,68 @@
 
                 scriptArea.value = script;
                 return { natRules: 1 };
+            } else {
+                // Linux nftables SNAT determinístico
+                const address = parsedPoolsMeta.publicSegments[0].startInt;
+                const size = parsedPoolsMeta.totalPublic;
+                const mask = parsedPoolsMeta.publicMask;
+                const clients = parsedPoolsMeta.usersPerNatIp;
+                const portsPerUser = parsedPoolsMeta.portsPerUser;
+                const startPort = parsedPoolsMeta.startPort;
+                const privStart = parsedPoolsMeta.privateSegments[0].startInt;
+                const protocol = parsedPoolsMeta.protocol || 'tcpudp';
+                const nftUplink = parsedPoolsMeta.nftUplink || '';
+                const nftExclude = parsedPoolsMeta.nftExclude || '';
+
+                const publicIp = intToIp(address);
+                const table = `cgnat_${publicIp.replaceAll('.', '_')}_${mask}`;
+                const target = size === 1 ? publicIp : `(ip saddr & ${intToIp(size - 1)} | ${publicIp})`;
+                const protocols = protocol === 'tcpudp' ? '{ tcp, udp }' : 'tcp';
+                const scope = [
+                    nftUplink && `oifname "${nftUplink}"`,
+                    nftExclude && `ip daddr != ${nftExclude}`,
+                ].filter(Boolean).map((match) => match + ' ').join('');
+
+                const lines = [
+                    '# CGNAT determinístico IPv4 para Linux',
+                    '# Validação: nft -c -f cgnat-linux.nft',
+                    '# A tabela abaixo é criada uma única vez. Para atualizar, revise as regras da tabela existente.',
+                    `create table ip ${table}`,
+                    `table ip ${table} {`,
+                ];
+                const elements = [];
+                for (let group = 0; group < clients; group++) {
+                    const groupPrivIp = intToIp((privStart + group * size) >>> 0);
+                    const firstPort = startPort + group * portsPerUser;
+                    const lastPort = firstPort + portsPerUser - 1;
+                    const chain = `grupo_${group}`;
+                    elements.push(`            ${groupPrivIp}/${mask} : jump ${chain}`);
+                    lines.push(
+                        `    chain ${chain} {`,
+                        `        meta l4proto ${protocols} snat to ${target}:${firstPort}-${lastPort}`,
+                        `        snat to ${target}`,
+                        '    }',
+                    );
+                }
+                lines.push(
+                    '    map assinantes {',
+                    '        type ipv4_addr : verdict',
+                    '        flags interval',
+                    '        elements = {',
+                    elements.join(',\n'),
+                    '        }',
+                    '    }',
+                    '    chain postrouting {',
+                    '        type nat hook postrouting priority srcnat - 5; policy accept;',
+                    `        ${scope}ip saddr vmap @assinantes`,
+                    '    }',
+                    '}',
+                );
+
+                scriptTitleInfo.textContent = `Linux (nftables) · ${clients} grupos`;
+                scriptDesc.textContent = '* Valide com: nft -c -f cgnat-linux.nft. Confira ip_forward, rotas de retorno e prioridade da chain postrouting.';
+                scriptArea.value = lines.join('\n') + '\n';
+                return { natRules: clients * 2 };
             }
         }
 
@@ -2339,8 +2658,11 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
         function downloadScript() {
             const val = document.getElementById('scriptArea').value;
             if (!val) return;
-            const ext = currentPlatform === 'mikrotik' ? 'rsc' : 'txt';
-            triggerBlobDownload(val, `cgnat-${currentPlatform}-${new Date().toISOString().slice(0, 10)}.${ext}`, 'text/plain;charset=utf-8');
+            const ext = currentPlatform === 'mikrotik' ? 'rsc' : (currentPlatform === 'linux' ? 'nft' : 'txt');
+            const filename = currentPlatform === 'linux'
+                ? 'cgnat-linux.nft'
+                : `cgnat-${currentPlatform}-${new Date().toISOString().slice(0, 10)}.${ext}`;
+            triggerBlobDownload(val, filename, 'text/plain;charset=utf-8');
             showToast(`Script .${ext} baixado.`, 'download', 'text-sky-400');
         }
 
@@ -2893,7 +3215,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 listEl.appendChild(makeSummaryRow('IP-List Inside', insideName));
                 listEl.appendChild(makeSummaryRow('IP-List NAT', natName));
                 listEl.appendChild(makeSummaryRow('Comando', '1 bloco cgnv6 fixed-nat'));
-            } else {
+            } else if (currentPlatform === 'huawei') {
                 const hwPlatform = document.getElementById('hwPlatform').value || 'vsup';
                 const portSize = parseInt(document.getElementById('hwPortSize').value, 10) || 512;
                 const endPort = parseInt(document.getElementById('hwEndPort').value, 10) || 65535;
@@ -2920,6 +3242,35 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 listEl.appendChild(makeSummaryRow('IDs (Map/In/Glob)', `${mapId} / ${insidePoolId} / ${globalPoolId}`));
                 listEl.appendChild(makeSummaryRow(hwPlatform === 'usg' ? 'Zonas' : 'Instância / Slot', hwPlatform === 'usg' ? `${srcZone} → ${dstZone}` : `${instanceName} (slot ${slot})`));
                 listEl.appendChild(makeSummaryRow('Seleção', hwPlatform === 'usg' ? 'nat-policy (ip-first)' : 'MQC + nat instance'));
+            } else {
+                const clients = parseInt(document.getElementById('linuxRatioSelect').value, 10) || 32;
+                const protocol = document.getElementById('linuxProtocol').value || 'tcpudp';
+                const nftExclude = document.getElementById('nftExclude').value.trim();
+                const nftUplink = document.getElementById('nftUplink').value.trim();
+                const pubSeg = publicPool.segments[0];
+                const isSinglePubCidr = publicPool.segments.length === 1 && pubSeg.isCidr;
+                const blockSize = pubSeg.count;
+                const requiredPriv = blockSize * clients;
+                const privStartInt = privatePool.segments[0].startInt;
+                const aligned = blockSize === 1 || ((privStartInt & (blockSize - 1)) >>> 0) === 0;
+                const portsPerUser = Math.floor(availPorts / clients);
+                const unused = availPorts - (portsPerUser * clients);
+                const privOk = isValidIp(document.getElementById('privateSubnet').value.trim()) || (privatePool.segments.length === 1 && privatePool.total === requiredPriv);
+                const ok = isSinglePubCidr && privOk && aligned && portsPerUser >= 1;
+
+                setStatus(ok ? 'Pronto' : 'Revisar', ok);
+
+                listEl.appendChild(makeSummaryRow('Plataforma', 'Linux (nftables)', true));
+                listEl.appendChild(makeSummaryRow('Bloco Público', isSinglePubCidr ? `${pubSeg.startIp}/${pubSeg.maskBits} (${blockSize} IPs)` : 'Requer CIDR único'));
+                listEl.appendChild(makeSummaryRow('Assinantes', `${requiredPriv.toLocaleString('pt-BR')} (${intToIp(privStartInt)}–${intToIp((privStartInt + requiredPriv - 1) >>> 0)})`));
+                listEl.appendChild(makeSummaryRow('Portas / Cliente', `${portsPerUser >= 1 ? portsPerUser.toLocaleString('pt-BR') : '0'} (1:${clients}, sobra ${Math.max(0, unused)})`, true));
+                listEl.appendChild(makeSummaryRow('1º Intervalo', portsPerUser >= 1 ? `${startPort}–${startPort + portsPerUser - 1}` : '—'));
+                listEl.appendChild(makeSummaryRow('Protocolos', protocol === 'tcpudp' ? 'TCP e UDP' : 'Só TCP'));
+                listEl.appendChild(makeSummaryRow('Interface Saída', nftUplink || 'Qualquer'));
+                listEl.appendChild(makeSummaryRow('Destino sem NAT', nftExclude || 'Nenhum'));
+                if (!aligned && isSinglePubCidr) {
+                    listEl.appendChild(makeSummaryRow('Alinhamento', `Início deve ser múltiplo de ${blockSize}`));
+                }
             }
         }
 
