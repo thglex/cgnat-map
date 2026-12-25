@@ -1412,7 +1412,7 @@
                     warningEl.classList.add('hidden');
                 }
 
-            } else {
+            } else if (currentPlatform === 'a10') {
                 // A10 Networks ACOS Fixed-NAT (dynamic ratio calculated from pools)
                 clearInlineError();
                 const a10Method = document.getElementById('a10Method').value;
@@ -1473,6 +1473,86 @@
                 if (portsPerUser < 500) {
                     document.getElementById('capacityWarningText').innerHTML =
                         `<strong>Alerta de Densidade A10:</strong> Cada assinante receberá apenas <strong>${portsPerUser} portas</strong> (1:${usersPerNatIp}). Recomenda-se manter ao menos 500–1.000 portas por cliente.`;
+                    warningEl.classList.remove('hidden');
+                } else {
+                    warningEl.classList.add('hidden');
+                }
+            } else {
+                // Huawei Static Mapping (VSUP / USG6000F)
+                clearInlineError();
+                const hwPlatform = document.getElementById('hwPlatform').value || 'vsup';
+                const portSize = parseInt(document.getElementById('hwPortSize').value, 10) || 512;
+                const endPort = parseInt(document.getElementById('hwEndPort').value, 10) || 65535;
+
+                if (isNaN(endPort) || endPort <= startPort || endPort > 65535) {
+                    showInlineError('Porta Final Huawei inválida (deve ser maior que Porta Inicial e até 65535).');
+                    showToast('Porta final inválida!', 'alert-circle', 'text-rose-400');
+                    return;
+                }
+
+                const usablePorts = (endPort - startPort) + 1;
+                const blocksPerIp = Math.floor(usablePorts / portSize);
+                const maxCapacity = publicPool.total * blocksPerIp;
+
+                if (blocksPerIp < 1) {
+                    showInlineError(`Faixa de portas (${startPort}–${endPort}) menor que o bloco de ${portSize} portas.`);
+                    showToast('Faixa de portas insuficiente!', 'alert-circle', 'text-rose-400');
+                    return;
+                }
+                if (privatePool.total > maxCapacity) {
+                    showInlineError(`Capacidade insuficiente: informado ${privatePool.total.toLocaleString('pt-BR')} IPs privados, mas ${publicPool.total.toLocaleString('pt-BR')} IP(s) público(s) × ${blocksPerIp} blocos (${portSize} portas) suporta no máximo ${maxCapacity.toLocaleString('pt-BR')}.`);
+                    document.getElementById('statsCard').classList.add('hidden');
+                    document.getElementById('outputSection').classList.add('hidden');
+                    showToast('Pool público insuficiente para Huawei Static Mapping.', 'x-circle', 'text-rose-400');
+                    return;
+                }
+
+                const unusedPorts = usablePorts - (blocksPerIp * portSize);
+                for (let i = 0; i < privatePool.total; i++) {
+                    const pubIdx = Math.floor(i / blocksPerIp);
+                    const blockIdx = i % blocksPerIp;
+                    const pStart = startPort + (blockIdx * portSize);
+                    const pEnd = pStart + portSize - 1;
+                    const currentPubIpInt = getIpIntAtOffset(publicPool.segments, pubIdx);
+                    const currentPrivIpInt = getIpIntAtOffset(privatePool.segments, i);
+
+                    generatedMapData.push({
+                        id: i + 1,
+                        publicIp: intToIp(currentPubIpInt),
+                        publicIpInt: currentPubIpInt,
+                        pStart,
+                        pEnd,
+                        portRange: `${pStart}-${pEnd}`,
+                        privateIp: intToIp(currentPrivIpInt),
+                        privateIpInt: currentPrivIpInt
+                    });
+                }
+
+                parsedPoolsMeta = {
+                    platform: 'huawei',
+                    method: hwPlatform === 'usg' ? 'usg-static-mapping' : 'vsup-static-mapping',
+                    hwPlatform,
+                    privateSegments: privatePool.segments,
+                    publicSegments: publicPool.segments,
+                    totalPrivate: privatePool.total,
+                    totalPublic: publicPool.total,
+                    usersPerNatIp: blocksPerIp,
+                    portsPerUser: portSize,
+                    startPort,
+                    endPort,
+                    unusedPorts,
+                    protocol: 'tcpudp'
+                };
+
+                document.getElementById('statPortsPerUser').textContent = portSize.toLocaleString('pt-BR');
+                document.getElementById('statFourthLabel').textContent = 'Capacidade Usada';
+                const capPct = ((privatePool.total / maxCapacity) * 100).toFixed(1);
+                document.getElementById('statCapacity').textContent = `${capPct}% (${blocksPerIp}/IP)`;
+
+                const warningEl = document.getElementById('capacityWarning');
+                if (portSize < 512) {
+                    document.getElementById('capacityWarningText').innerHTML =
+                        `<strong>Atenção:</strong> Bloco de <strong>${portSize} portas</strong> por usuário é reduzido; valide o perfil de sessões simultâneas antes de implantar.`;
                     warningEl.classList.remove('hidden');
                 } else {
                     warningEl.classList.add('hidden');
