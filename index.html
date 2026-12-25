@@ -244,7 +244,13 @@
                         <i data-lucide="file-text" class="w-4 h-4 vendor-accent-text shrink-0"></i>
                         <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">Resumo do que será gerado</span>
                     </div>
-                    <span id="liveSummaryStatus" class="text-[10px] font-semibold px-2 py-0.5 rounded-full vendor-badge shrink-0">Pronto</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="liveSummaryStatus" class="text-[10px] font-semibold px-2 py-0.5 rounded-full vendor-badge shrink-0">Pronto</span>
+                        <button type="button" id="btnCopySummary" title="Copiar resumo" aria-label="Copiar resumo"
+                                class="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="p-4 flex-1 flex flex-col justify-between">
@@ -1067,6 +1073,8 @@
             });
             document.getElementById('btnReset').addEventListener('click', resetForm);
             document.getElementById('btnExportCsv').addEventListener('click', exportToCSV);
+            const btnCopySummary = document.getElementById('btnCopySummary');
+            if (btnCopySummary) btnCopySummary.addEventListener('click', copyLiveSummary);
             document.getElementById('searchInput').addEventListener('input', () => {
                 currentPage = 1;
                 applyAllFiltersAndSearch();
@@ -3611,6 +3619,25 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             }
         }
 
+        function copyLiveSummary() {
+            const listEl = document.getElementById('liveSummaryList');
+            const statusEl = document.getElementById('liveSummaryStatus');
+            if (!listEl) return;
+            const rows = [...listEl.querySelectorAll(':scope > div')].map(div => {
+                const dt = div.querySelector('dt');
+                const dd = div.querySelector('dd');
+                if (!dt || !dd) return null;
+                return `${dt.textContent.trim()}: ${dd.textContent.trim()}`;
+            }).filter(Boolean);
+            if (!rows.length) {
+                showToast('Nenhum resumo para copiar.', 'alert-circle', 'text-amber-400');
+                return;
+            }
+            const status = statusEl ? statusEl.textContent.trim() : '';
+            const text = status ? `Status: ${status}\n${rows.join('\n')}` : rows.join('\n');
+            copyText(text, 'Resumo copiado.');
+        }
+
         function formatPoolPrefixes(pool) {
             if (!pool || !Array.isArray(pool.segments) || pool.segments.length === 0) return '—';
             const parts = pool.segments.map(seg => seg.isCidr ? `${seg.startIp}/${seg.maskBits}` : `${seg.startIp}–${seg.endIp}`);
@@ -3735,8 +3762,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 const totalRules = bhRules + addrListRules + ftRules + rawRules + natBypass + natCore;
 
                 listEl.appendChild(makeSummaryRow('Plataforma', `RouterOS ${ros === 'v7' ? 'v7 (slash)' : 'v6'}`, true));
-                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
                 listEl.appendChild(makeSummaryRow('Assinantes', `${effectivePriv.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(effectivePriv)})`));
+                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
                 listEl.appendChild(makeSummaryRow('Portas / Cliente', `${portsPerUser.toLocaleString('pt-BR')} (1:${ratio}, sobra ${unused})`, true));
                 listEl.appendChild(makeSummaryRow('1º Intervalo', `${startPort}–${startPort + portsPerUser - 1}`));
                 listEl.appendChild(makeSummaryRow('Protocolos / Regras', `${proto === 'tcpudp' ? 'TCP+UDP' : 'TCP'} · ~${totalRules.toLocaleString('pt-BR')} regras`));
@@ -3753,7 +3780,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 const bhLabel = bhOpt === 'n'
                     ? 'Não'
                     : (bhOpt === 's'
-                        ? 'blackhole prefixo (disabled=no)'
+                        ? 'blackhole prefixo'
                         : (bhOpt === '32' ? `blackhole /32 (${publicPool.total})` : `loopback "${bhIf || 'lo'}" (${publicPool.total})`));
                 listEl.appendChild(makeSummaryRow('Bloco Público', bhLabel));
             } else if (currentPlatform === 'a10') {
@@ -3767,8 +3794,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 setStatus(portsPerUser >= 1 ? 'Pronto' : 'Insuficiente', portsPerUser >= 1);
 
                 listEl.appendChild(makeSummaryRow('Plataforma', `A10 ACOS (${a10Method})`, true));
-                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
                 listEl.appendChild(makeSummaryRow('Assinantes', `${privatePool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(privatePool)})`));
+                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
                 listEl.appendChild(makeSummaryRow('Portas / Cliente', `${portsPerUser >= 1 ? portsPerUser.toLocaleString('pt-BR') : '0'} (1:${usersPerNat}, sobra ${Math.max(0, unused)})`, true));
                 listEl.appendChild(makeSummaryRow('1º Intervalo', portsPerUser >= 1 ? `${startPort}–${startPort + portsPerUser - 1}` : '—'));
                 listEl.appendChild(makeSummaryRow('IP-List Inside', insideName));
@@ -3794,8 +3821,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 setStatus(ok ? 'Pronto' : 'Insuficiente', ok);
 
                 listEl.appendChild(makeSummaryRow('Plataforma', hwPlatform === 'usg' ? 'Huawei USG6000F (V600R)' : 'Huawei VSUP (VRP)', true));
-                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
                 listEl.appendChild(makeSummaryRow('Assinantes', `${privatePool.total.toLocaleString('pt-BR')} / ${maxCap.toLocaleString('pt-BR')} máx (${formatPoolPrefixes(privatePool)})`));
+                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
                 listEl.appendChild(makeSummaryRow('Bloco / Capacidade', `${portSize} portas (${blocksPerIp}/IP)`, true));
                 listEl.appendChild(makeSummaryRow('Faixa de Portas', `${startPort}–${endPort} (sobra ${Math.max(0, usable - blocksPerIp * portSize)})`));
                 listEl.appendChild(makeSummaryRow('IDs (Map/In/Glob)', `${mapId} / ${insidePoolId} / ${globalPoolId}`));
@@ -3826,8 +3853,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                     : `${intToIp(privStartInt)}–${intToIp(privEndInt)}`;
 
                 listEl.appendChild(makeSummaryRow('Plataforma', 'Linux (nftables)', true));
-                listEl.appendChild(makeSummaryRow('Bloco Público', isSinglePubCidr ? `${pubSeg.startIp}/${pubSeg.maskBits} (${blockSize} IPs)` : 'Requer CIDR único'));
                 listEl.appendChild(makeSummaryRow('Assinantes', `${requiredPriv.toLocaleString('pt-BR')} (${privDisplay})`));
+                listEl.appendChild(makeSummaryRow('Bloco Público', isSinglePubCidr ? `${pubSeg.startIp}/${pubSeg.maskBits} (${blockSize} IPs)` : 'Requer CIDR único'));
                 listEl.appendChild(makeSummaryRow('Portas / Cliente', `${portsPerUser >= 1 ? portsPerUser.toLocaleString('pt-BR') : '0'} (1:${clients}, sobra ${Math.max(0, unused)})`, true));
                 listEl.appendChild(makeSummaryRow('1º Intervalo', portsPerUser >= 1 ? `${startPort}–${startPort + portsPerUser - 1}` : '—'));
                 listEl.appendChild(makeSummaryRow('Protocolos', protocol === 'tcpudp' ? 'TCP e UDP' : 'Só TCP'));
