@@ -1841,7 +1841,7 @@
                 scriptArea.value = script;
                 return { natRules: natRulesCount };
 
-            } else {
+            } else if (currentPlatform === 'a10') {
                 const insideListName = document.getElementById('a10InsideListName').value.trim() || 'Inside_Pool01';
                 const natListName = document.getElementById('a10NatListName').value.trim() || 'Public_Pool01';
                 const a10Method = document.getElementById('a10Method').value;
@@ -1874,6 +1874,139 @@
                 script += `! show cgnv6 fixed-nat nat-address <IP_PUBLICO>\n`;
 
                 scriptDesc.textContent = '* Sintaxe oficial A10 ACOS (ip-list + cgnv6 fixed-nat).';
+                scriptArea.value = script;
+                return { natRules: 1 };
+            } else {
+                // Huawei Static Mapping CLI (VSUP VRP / USG6000F V600R)
+                const hwPlatform = parsedPoolsMeta.hwPlatform || document.getElementById('hwPlatform').value || 'vsup';
+                const mapId = document.getElementById('hwMappingId').value.trim() || '1';
+                const insidePoolId = document.getElementById('hwInsidePoolId').value.trim() || '1';
+                const globalPoolId = document.getElementById('hwGlobalPoolId').value.trim() || '1';
+                const instanceName = document.getElementById('hwInstanceName').value.trim() || 'CGN-STATIC';
+                const slot = document.getElementById('hwSlot').value.trim() || '9';
+                const srcZone = document.getElementById('hwSrcZone').value.trim() || 'trust';
+                const dstZone = document.getElementById('hwDstZone').value.trim() || 'untrust';
+                const pStart = parsedPoolsMeta.startPort;
+                const pEnd = parsedPoolsMeta.endPort || 65535;
+                const pSize = parsedPoolsMeta.portsPerUser;
+                const maxCap = parsedPoolsMeta.totalPublic * parsedPoolsMeta.usersPerNatIp;
+
+                let script = `# ========================================================\n`;
+                script += `# HUAWEI ${hwPlatform === 'usg' ? 'USG6000F (V600R)' : 'VSUP (VRP)'} - STATIC MAPPING (NAT444)\n`;
+                script += `# Assinantes: ${parsedPoolsMeta.totalPrivate} / ${maxCap} (${parsedPoolsMeta.usersPerNatIp} blocos/IP)\n`;
+                script += `# Portas: ${pStart}-${pEnd} | Bloco/usuario: ${pSize} portas (sobra ${parsedPoolsMeta.unusedPorts}/IP)\n`;
+                script += `# Gerado em: ${new Date().toLocaleString('pt-BR')}\n`;
+                script += `# ========================================================\n\n`;
+
+                if (hwPlatform === 'vsup') {
+                    scriptTitleInfo.textContent = 'Script Huawei VSUP (VRP · Static Mapping + MQC)';
+                    script += `system-view\n`;
+                    script += `service-location 1\n`;
+                    script += ` location slot ${slot}\n`;
+                    script += `quit\n`;
+                    script += `service-instance-group ${instanceName}-SIG\n`;
+                    script += ` service-location 1\n`;
+                    script += `quit\n`;
+                    script += `commit\n\n`;
+
+                    script += `nat static-mapping\n`;
+                    script += ` inside-pool ${insidePoolId}\n`;
+                    parsedPoolsMeta.privateSegments.forEach((seg, idx) => {
+                        script += `  section ${idx + 1} ${seg.startIp} ${seg.endIp}\n`;
+                    });
+                    script += ` quit\n`;
+                    script += ` global-pool ${globalPoolId}\n`;
+                    parsedPoolsMeta.publicSegments.forEach((seg, idx) => {
+                        script += `  section ${idx + 1} ${seg.startIp} ${seg.endIp}\n`;
+                    });
+                    script += ` quit\n`;
+                    script += ` static-mapping ${mapId} inside-pool ${insidePoolId} global-pool ${globalPoolId} port-range ${pStart} ${pEnd} port-size ${pSize}\n`;
+                    script += ` commit\n`;
+                    script += `quit\n\n`;
+
+                    script += `nat instance ${instanceName} id ${mapId}\n`;
+                    script += ` service-instance-group ${instanceName}-SIG\n`;
+                    script += ` nat bind static-mapping ${mapId}\n`;
+                    script += `quit\n`;
+                    script += `commit\n\n`;
+
+                    script += `# Politica MQC de desvio (ajuste interface e ACL conforme topologia)\n`;
+                    script += `acl number 3001\n`;
+                    parsedPoolsMeta.privateSegments.forEach((seg, idx) => {
+                        const maskBits = seg.isCidr ? seg.maskBits : 32;
+                        const hostMask = maskBits === 0 ? 0xffffffff : (~((~0 << (32 - maskBits)) >>> 0)) >>> 0;
+                        script += ` rule ${(idx + 1) * 5} permit ip source ${seg.startIp} ${intToIp(hostMask)}\n`;
+                    });
+                    script += `quit\n`;
+                    script += `traffic classifier ${instanceName}-CLASS operator or\n`;
+                    script += ` if-match acl 3001 precedence 1\n`;
+                    script += `quit\n`;
+                    script += `traffic behavior ${instanceName}-BEHAVIOR\n`;
+                    script += ` nat bind instance ${instanceName}\n`;
+                    script += `quit\n`;
+                    script += `traffic policy ${instanceName}-POLICY\n`;
+                    script += ` share-mode\n`;
+                    script += ` classifier ${instanceName}-CLASS behavior ${instanceName}-BEHAVIOR precedence 1\n`;
+                    script += `quit\n`;
+                    script += `commit\n\n`;
+
+                    script += `# Verificacao na VSUP:\n`;
+                    script += `# display current-configuration | begin nat static-mapping\n`;
+                    script += `# display nat instance ${instanceName}\n`;
+                    script += `# display traffic-policy applied-record ${instanceName}-POLICY inbound\n`;
+                    script += `# display nat user-information slot ${slot} verbose\n`;
+
+                    scriptDesc.textContent = '* Sintaxe Huawei VSUP (VRP): nat static-mapping + nat instance + MQC.';
+                } else {
+                    scriptTitleInfo.textContent = 'Script Huawei USG6000F (V600R · Static Mapping + nat-policy)';
+                    script += `system-view\n`;
+                    script += `nat static-mapping\n`;
+                    script += ` inside-ipv4-pool ${insidePoolId}\n`;
+                    parsedPoolsMeta.privateSegments.forEach((seg, idx) => {
+                        script += `  section ${idx + 1} ${seg.startIp} ${seg.endIp}\n`;
+                    });
+                    script += ` quit\n`;
+                    script += ` global-pool ${globalPoolId}\n`;
+                    parsedPoolsMeta.publicSegments.forEach((seg, idx) => {
+                        script += `  section ${idx + 1} ${seg.startIp} ${seg.endIp}\n`;
+                    });
+                    script += `  route enable\n`;
+                    script += ` quit\n`;
+                    script += ` static-mapping ${mapId} inside-ipv4-pool ${insidePoolId} global-pool ${globalPoolId} port-range ${pStart} ${pEnd} port-block-size ${pSize} ip-first\n`;
+                    script += `quit\n\n`;
+
+                    script += `security-policy\n`;
+                    script += ` rule name CGN_CLIENTES_INTERNET\n`;
+                    script += `  source-zone ${srcZone}\n`;
+                    script += `  destination-zone ${dstZone}\n`;
+                    parsedPoolsMeta.privateSegments.forEach(seg => {
+                        if (seg.isCidr) script += `  source-address ${seg.startIp} ${seg.maskBits}\n`;
+                        else script += `  source-address range ${seg.startIp} ${seg.endIp}\n`;
+                    });
+                    script += `  action permit\n`;
+                    script += ` quit\n`;
+                    script += `quit\n\n`;
+
+                    script += `nat-policy\n`;
+                    script += ` rule name CGN_STATIC_MAPPING\n`;
+                    script += `  source-zone ${srcZone}\n`;
+                    script += `  destination-zone ${dstZone}\n`;
+                    parsedPoolsMeta.privateSegments.forEach(seg => {
+                        script += `  source-address range ${seg.startIp} ${seg.endIp}\n`;
+                    });
+                    script += `  action source-nat static-mapping ${mapId}\n`;
+                    script += ` quit\n`;
+                    script += `quit\n\n`;
+
+                    script += `# Verificacao no USG6000F:\n`;
+                    script += `# display nat static-mapping ${mapId}\n`;
+                    script += `# display nat static-mapping ${mapId} inside-ipv4 ${parsedPoolsMeta.privateSegments[0].startIp}\n`;
+                    script += `# display current-configuration configuration nat-policy\n`;
+                    script += `# display ip routing-table ${parsedPoolsMeta.publicSegments[0].startIp}\n`;
+
+                    scriptDesc.textContent = '* Sintaxe Huawei USG6000F (V600R): inside-ipv4-pool + port-block-size ip-first + nat-policy.';
+                }
+
                 scriptArea.value = script;
                 return { natRules: 1 };
             }
@@ -2016,6 +2149,9 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
     } else if (cfg.platform === 'a10' && cfg.method === 'use-least-nat-ips') {
       pubIdx = Math.floor(i / cfg.usersPerNatIp);
       group = i % cfg.usersPerNatIp;
+    } else if (cfg.platform === 'huawei') {
+      pubIdx = Math.floor(i / cfg.usersPerNatIp);
+      group = i % cfg.usersPerNatIp;
     } else {
       pubIdx = i % cfg.totalPublic;
       group = Math.floor(i / cfg.totalPublic);
@@ -2036,7 +2172,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
       return { error: 'Porta fora da faixa mapeada (' + cfg.startPort + '–' + maxPort + ').' };
     }
     const group = Math.floor((port - cfg.startPort) / cfg.portsPerUser);
-    const privIdx = (cfg.method === 'sequential' || cfg.method === 'use-least-nat-ips')
+    const privIdx = (cfg.platform === 'huawei' || cfg.method === 'sequential' || cfg.method === 'use-least-nat-ips')
       ? pubIdx * cfg.usersPerNatIp + group
       : group * cfg.totalPublic + pubIdx;
     if (privIdx < 0 || privIdx >= cfg.totalPrivate) {
@@ -2234,6 +2370,16 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             setSegmented('a10Method', 'use-all-nat-ips');
             document.getElementById('a10InsideListName').value = 'Inside_Pool01';
             document.getElementById('a10NatListName').value = 'Public_Pool01';
+            setSegmented('hwPlatform', 'vsup');
+            document.getElementById('hwPortSize').value = '512';
+            document.getElementById('hwEndPort').value = '65535';
+            document.getElementById('hwMappingId').value = '1';
+            document.getElementById('hwInsidePoolId').value = '1';
+            document.getElementById('hwGlobalPoolId').value = '1';
+            document.getElementById('hwInstanceName').value = 'CGN-STATIC';
+            document.getElementById('hwSlot').value = '9';
+            document.getElementById('hwSrcZone').value = 'trust';
+            document.getElementById('hwDstZone').value = 'untrust';
             document.getElementById('startPort').value = '1024';
             setSegmented('rosVersionSelect', 'v7');
             setSegmented('cgnatInterfaceOption', 'n');
@@ -2716,7 +2862,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                         ? 'blackhole prefixo (disabled=no)'
                         : (bhOpt === '32' ? `blackhole /32 (${publicPool.total})` : `loopback "${bhIf || 'lo'}" (${publicPool.total})`));
                 listEl.appendChild(makeSummaryRow('Bloco Público', bhLabel));
-            } else {
+            } else if (currentPlatform === 'a10') {
                 const a10Method = document.getElementById('a10Method').value;
                 const insideName = document.getElementById('a10InsideListName').value.trim() || 'Inside_Pool01';
                 const natName = document.getElementById('a10NatListName').value.trim() || 'Public_Pool01';
@@ -2734,6 +2880,33 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 listEl.appendChild(makeSummaryRow('IP-List Inside', insideName));
                 listEl.appendChild(makeSummaryRow('IP-List NAT', natName));
                 listEl.appendChild(makeSummaryRow('Comando', '1 bloco cgnv6 fixed-nat'));
+            } else {
+                const hwPlatform = document.getElementById('hwPlatform').value || 'vsup';
+                const portSize = parseInt(document.getElementById('hwPortSize').value, 10) || 512;
+                const endPort = parseInt(document.getElementById('hwEndPort').value, 10) || 65535;
+                const mapId = document.getElementById('hwMappingId').value.trim() || '1';
+                const insidePoolId = document.getElementById('hwInsidePoolId').value.trim() || '1';
+                const globalPoolId = document.getElementById('hwGlobalPoolId').value.trim() || '1';
+                const instanceName = document.getElementById('hwInstanceName').value.trim() || 'CGN-STATIC';
+                const slot = document.getElementById('hwSlot').value.trim() || '9';
+                const srcZone = document.getElementById('hwSrcZone').value.trim() || 'trust';
+                const dstZone = document.getElementById('hwDstZone').value.trim() || 'untrust';
+
+                const usable = endPort >= startPort ? (endPort - startPort + 1) : 0;
+                const blocksPerIp = Math.floor(usable / portSize);
+                const maxCap = publicPool.total * blocksPerIp;
+                const ok = blocksPerIp >= 1 && endPort <= 65535 && privatePool.total <= maxCap;
+
+                setStatus(ok ? 'Pronto' : 'Insuficiente', ok);
+
+                listEl.appendChild(makeSummaryRow('Plataforma', hwPlatform === 'usg' ? 'Huawei USG6000F (V600R)' : 'Huawei VSUP (VRP)', true));
+                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${publicPool.segments[0].startIp}–${publicPool.segments[publicPool.segments.length - 1].endIp})`));
+                listEl.appendChild(makeSummaryRow('Assinantes', `${privatePool.total.toLocaleString('pt-BR')} / ${maxCap.toLocaleString('pt-BR')} máx`));
+                listEl.appendChild(makeSummaryRow('Bloco / Capacidade', `${portSize} portas (${blocksPerIp}/IP)`, true));
+                listEl.appendChild(makeSummaryRow('Faixa de Portas', `${startPort}–${endPort} (sobra ${Math.max(0, usable - blocksPerIp * portSize)})`));
+                listEl.appendChild(makeSummaryRow('IDs (Map/In/Glob)', `${mapId} / ${insidePoolId} / ${globalPoolId}`));
+                listEl.appendChild(makeSummaryRow(hwPlatform === 'usg' ? 'Zonas' : 'Instância / Slot', hwPlatform === 'usg' ? `${srcZone} → ${dstZone}` : `${instanceName} (slot ${slot})`));
+                listEl.appendChild(makeSummaryRow('Seleção', hwPlatform === 'usg' ? 'nat-policy (ip-first)' : 'MQC + nat instance'));
             }
         }
 
