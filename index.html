@@ -490,89 +490,79 @@
                 </summary>
 
                 <div class="px-5 pb-5 pt-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <!-- MikroTik Unified Mapping Mode -->
-                        <div class="mtk-field">
-                            <label for="mtkMappingMode" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Modo de Mapeamento</label>
-                            <input type="hidden" id="mtkMethod" value="netmap">
-                            <input type="hidden" id="mtkRuleMode" value="netmap">
-                            <select id="mtkMappingMode" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs vendor-ring transition">
-                                <option value="netmap-grouped" selected>Netmap Agrupado (Padrão)</option>
-                                <option value="netmap-srcnat">Intercalado (src-nat)</option>
-                                <option value="sequential-srcnat">Sequencial (src-nat)</option>
-                            </select>
-                            <p class="text-[10px] text-slate-500 mt-1">Sub-chains <code>action=netmap</code> reduzem regras e CPU.</p>
-                        </div>
-
-                        <!-- In-Interface -->
-                        <div class="mtk-field">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Interface LAN (In-Interface)</span>
-                            <input type="hidden" id="cgnatInterfaceOption" value="n">
-                            <div class="seg-group mb-1.5" role="radiogroup" aria-label="Interface LAN" data-seg-for="cgnatInterfaceOption">
-                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('cgnatInterfaceOption', 'n')">Não</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('cgnatInterfaceOption', 's')">Sim</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('cgnatInterfaceOption', 'l')">Lista</button>
+                        <!-- MikroTik Advanced Controls (2x3 uniform grid: label -> seg-group -> input) -->
+                        <div class="mtk-field lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <!-- MikroTik Unified Mapping Mode -->
+                            <div>
+                                <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Modo de Mapeamento</span>
+                                <input type="hidden" id="mtkMappingMode" value="netmap-grouped">
+                                <input type="hidden" id="mtkMethod" value="netmap">
+                                <input type="hidden" id="mtkRuleMode" value="netmap">
+                                <div class="seg-group mb-1.5" role="radiogroup" aria-label="Modo de Mapeamento MikroTik" data-seg-for="mtkMappingMode">
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap-grouped" onclick="setSegmented('mtkMappingMode', 'netmap-grouped')">Netmap Agrupado</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="netmap-srcnat" onclick="setSegmented('mtkMappingMode', 'netmap-srcnat')">Intercalado (src-nat)</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="sequential-srcnat" onclick="setSegmented('mtkMappingMode', 'sequential-srcnat')">Sequencial (src-nat)</button>
+                                </div>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">Sub-chains <code>action=netmap</code> reduzem regras e carga de CPU.</p>
                             </div>
-                            <input type="text" id="cgnatInterfaceName" placeholder="vlan10" disabled
-                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
-                        </div>
 
-                        <!-- Out-Interface (srcnat) -->
-                        <div class="mtk-field">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Saída WAN (<code>chain=srcnat</code>)</span>
-                            <input type="hidden" id="uplinkOption" value="l">
-                            <div class="seg-group mb-1.5" role="radiogroup" aria-label="Saída WAN" data-seg-for="uplinkOption">
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="n" onclick="setSegmented('uplinkOption', 'n')">Qualquer</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('uplinkOption', 's')">Interface</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="l" onclick="setSegmented('uplinkOption', 'l')">Lista</button>
+                            <!-- In-Interface -->
+                            <div>
+                                <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Interface LAN (In-Interface)</span>
+                                <input type="hidden" id="cgnatInterfaceOption" value="n">
+                                <div class="seg-group mb-1.5" role="radiogroup" aria-label="Interface LAN" data-seg-for="cgnatInterfaceOption">
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('cgnatInterfaceOption', 'n')">Não</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('cgnatInterfaceOption', 's')">Sim</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('cgnatInterfaceOption', 'l')">Lista</button>
+                                </div>
+                                <input type="text" id="cgnatInterfaceName" placeholder="vlan10" disabled
+                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                             </div>
-                            <input type="text" id="uplinkName" value="WAN" placeholder="Ex: WAN ou ether1-WAN"
-                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
-                        </div>
 
-                        <!-- Jump Chain Name & Sequence Start -->
-                        <div class="mtk-field">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Chain CGNAT (Nome / Início)</span>
-                            <div class="grid grid-cols-2 gap-2">
-                                <input type="text" id="jumpChainName" value="CGNAT" placeholder="CGNAT" aria-label="Nome da Chain CGNAT"
-                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
-                                <input type="number" id="chainSequence" value="0" min="0" max="2147483392" step="1" aria-label="Numeração Inicial das Chains"
-                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                            <!-- Out-Interface (srcnat) -->
+                            <div>
+                                <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Saída WAN (<code>chain=srcnat</code>)</span>
+                                <input type="hidden" id="uplinkOption" value="l">
+                                <div class="seg-group mb-1.5" role="radiogroup" aria-label="Saída WAN" data-seg-for="uplinkOption">
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="n" onclick="setSegmented('uplinkOption', 'n')">Qualquer</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('uplinkOption', 's')">Interface</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="l" onclick="setSegmented('uplinkOption', 'l')">Lista</button>
+                                </div>
+                                <input type="text" id="uplinkName" value="WAN" placeholder="Ex: WAN ou ether1-WAN"
+                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                             </div>
-                            <p class="text-[10px] text-slate-500 mt-1">Ex.: <code>CGNAT_0</code>, <code>CGNAT_1</code>…</p>
-                        </div>
 
-                        <!-- Bypass Local Subnets -->
-                        <div class="mtk-field lg:col-span-2">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bypass de Tráfego Local</span>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <!-- Bypass Local Subnets -->
+                            <div>
+                                <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bypass de Tráfego Local</span>
                                 <input type="hidden" id="ignoreOption" value="n">
-                                <div class="seg-group" role="radiogroup" aria-label="Bypass de Tráfego Local" data-seg-for="ignoreOption">
+                                <div class="seg-group mb-1.5" role="radiogroup" aria-label="Bypass de Tráfego Local" data-seg-for="ignoreOption">
                                     <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('ignoreOption', 'n')">Não</button>
                                     <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('ignoreOption', 's')">Prefixo</button>
                                     <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('ignoreOption', 'l')">Addr-List</button>
                                 </div>
-                                <div id="ignoreListNameWrap" class="hidden">
-                                    <input type="text" id="ignoreListName" value="CGNAT_BYPASS" placeholder="Nome da lista (CGNAT_BYPASS)"
-                                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div id="ignoreListNameWrap" class="hidden">
+                                        <input type="text" id="ignoreListName" value="CGNAT_BYPASS" placeholder="Nome da lista (CGNAT_BYPASS)"
+                                               class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                                    </div>
+                                    <input type="text" id="ignoreData" value="10.0.0.0/8" placeholder="Ex: 10.0.0.0/8 (1 prefixo)" disabled
+                                           class="sm:col-span-2 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                                 </div>
-                                <input type="text" id="ignoreData" value="10.0.0.0/8" placeholder="Ex: 10.0.0.0/8 (1 prefixo)" disabled
-                                       class="sm:col-span-2 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                                <p id="bypassPrefixWarning" class="hidden mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+                                    ⚠ No modo <strong>Prefixo</strong> informe apenas 1 rede. Para múltiplos prefixos, selecione <strong>Addr-List</strong>.
+                                </p>
+                                <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
+                                    <input type="checkbox" id="ignoreNoTrack" checked class="rounded border-slate-300 dark:border-slate-600">
+                                    Gerar regra <code>notrack</code> em <code>/ip/firewall/raw</code> (padrão)
+                                </label>
                             </div>
-                            <p id="bypassPrefixWarning" class="hidden mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">
-                                ⚠ No modo <strong>Prefixo</strong> informe apenas 1 rede. Para múltiplos prefixos, selecione <strong>Addr-List</strong>.
-                            </p>
-                            <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
-                                <input type="checkbox" id="ignoreNoTrack" checked class="rounded border-slate-300 dark:border-slate-600">
-                                Gerar regra <code>notrack</code> em <code>/ip/firewall/raw</code> (padrão)
-                            </label>
-                        </div>
 
-                        <!-- Public Block Treatment (Blackhole / Loopback) -->
-                        <div class="mtk-field lg:col-span-2">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tratamento do Bloco Público (Blackhole / Loopback)</span>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <!-- Public Block Treatment (Blackhole / Loopback) -->
+                            <div>
+                                <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tratamento do Bloco Público</span>
                                 <input type="hidden" id="blackholeOption" value="s">
-                                <div class="seg-group sm:col-span-2" role="radiogroup" aria-label="Tratamento do Bloco Público" data-seg-for="blackholeOption">
+                                <div class="seg-group mb-1.5" role="radiogroup" aria-label="Tratamento do Bloco Público" data-seg-for="blackholeOption">
                                     <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="s" onclick="setSegmented('blackholeOption', 's')">Prefixo</button>
                                     <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="32" onclick="setSegmented('blackholeOption', '32')">/32</button>
                                     <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="e" onclick="setSegmented('blackholeOption', 'e')">Loopback</button>
@@ -580,10 +570,22 @@
                                 </div>
                                 <input type="text" id="blackholeInterface" value="lo" placeholder="Ex: lo" disabled
                                        class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
+                                <p id="blackholeHelp" class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                    1 rota <code>blackhole</code> (<code>disabled=no</code>) por prefixo público para evitar loop de roteamento.
+                                </p>
                             </div>
-                            <p id="blackholeHelp" class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                1 rota <code>blackhole</code> (<code>disabled=no</code>) por prefixo público para evitar loop de roteamento.
-                            </p>
+
+                            <!-- Jump Chain Name & Sequence Start -->
+                            <div>
+                                <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Chain CGNAT (Nome / Início)</span>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="text" id="jumpChainName" value="CGNAT" placeholder="CGNAT" aria-label="Nome da Chain CGNAT"
+                                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                                    <input type="number" id="chainSequence" value="0" min="0" max="2147483392" step="1" aria-label="Numeração Inicial das Chains"
+                                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                                </div>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Sufixo inicial das sub-chains (ex.: <code>CGNAT_0</code>, <code>CGNAT_1</code>…).</p>
+                            </div>
                         </div>
 
                         <!-- A10 Inside IP-List Name -->
@@ -1059,11 +1061,6 @@
             document.getElementById('btnExportCsv').addEventListener('click', exportToCSV);
             const btnCopySummary = document.getElementById('btnCopySummary');
             if (btnCopySummary) btnCopySummary.addEventListener('click', copyLiveSummary);
-            const mtkMappingModeEl = document.getElementById('mtkMappingMode');
-            if (mtkMappingModeEl) mtkMappingModeEl.addEventListener('change', () => {
-                syncMtkMappingMode(mtkMappingModeEl.value);
-                updateLiveSummary();
-            });
             document.getElementById('searchInput').addEventListener('input', () => {
                 currentPage = 1;
                 applyAllFiltersAndSearch();
@@ -2818,8 +2815,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('privateSubnet').value = '100.64.0.0/22';
             document.getElementById('publicSubnet').value = '203.0.113.0/27';
             document.getElementById('ratioSelect').value = '32';
-            document.getElementById('mtkMappingMode').value = 'netmap-grouped';
-            syncMtkMappingMode('netmap-grouped');
+            setSegmented('mtkMappingMode', 'netmap-grouped');
             setSegmented('mtkProtocol', 'tcpudp');
             setSegmented('a10Method', 'use-all-nat-ips');
             document.getElementById('a10InsideListName').value = 'Inside_Pool01';
