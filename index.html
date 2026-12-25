@@ -3171,13 +3171,13 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 if (useGrouped) {
                     const pubSeg = publicPool.segments[0];
                     const groupCount = Math.ceil(effectivePriv.total / pubSeg.count);
-                    const p24Set = new Set();
+                    let p24Count = 0;
                     if (pubSeg.maskBits > 24 && effectivePriv.total >= 256) {
-                        for (let g = 0; g < groupCount; g++) {
-                            p24Set.add(((effectivePriv.segments[0].startInt + g * pubSeg.count) & 0xffffff00) >>> 0);
-                        }
+                        const start24 = effectivePriv.segments[0].startInt >>> 8;
+                        const end24 = effectivePriv.segments[0].endInt >>> 8;
+                        p24Count = (end24 - start24) + 1;
                     }
-                    natCore = p24Set.size + groupCount + (groupCount * (protosCount + 1));
+                    natCore = p24Count + groupCount + (groupCount * (protosCount + 1));
                     chainsText = `${chainName}_${chainSeq}..${chainSeq + groupCount - 1}`;
                 } else {
                     natCore = effectivePriv.segments.length + (effectivePriv.total * protosCount);
@@ -3288,7 +3288,6 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('formErrorText').textContent = msg;
             banner.classList.remove('hidden');
             setPrivateInputInvalid(true);
-            lucide.createIcons();
         }
 
         function clearInlineError() {
