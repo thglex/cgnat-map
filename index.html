@@ -529,6 +529,18 @@
                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                         </div>
 
+                        <!-- Jump Chain Name & Sequence Start -->
+                        <div class="mtk-field">
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Chain CGNAT (Nome / Início)</span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" id="jumpChainName" value="CGNAT" placeholder="CGNAT" aria-label="Nome da Chain CGNAT"
+                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                                <input type="number" id="chainSequence" value="0" min="0" max="2147483392" step="1" aria-label="Numeração Inicial das Chains"
+                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-1">Ex.: <code>CGNAT_0</code>, <code>CGNAT_1</code>…</p>
+                        </div>
+
                         <!-- Bypass Local Subnets -->
                         <div class="mtk-field lg:col-span-2">
                             <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bypass de Tráfego Local</span>
@@ -572,25 +584,6 @@
                             <p id="blackholeHelp" class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                                 1 rota <code>blackhole</code> (<code>disabled=no</code>) por prefixo público para evitar loop de roteamento.
                             </p>
-                        </div>
-
-                        <!-- Jump Chain Name -->
-                        <div class="mtk-field">
-                            <label for="jumpChainName" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Nome da Chain CGNAT
-                            </label>
-                            <input type="text" id="jumpChainName" value="CGNAT" placeholder="CGNAT"
-                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
-                        </div>
-
-                        <!-- Chain Sequence Start -->
-                        <div class="mtk-field">
-                            <label for="chainSequence" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                Numeração Inicial das Chains
-                            </label>
-                            <input type="number" id="chainSequence" value="0" min="0" max="2147483392" step="1"
-                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
-                            <p class="text-[10px] text-slate-500 mt-1">Sufixo inicial (ex.: CGNAT_0, CGNAT_1...).</p>
                         </div>
 
                         <!-- A10 Inside IP-List Name -->
