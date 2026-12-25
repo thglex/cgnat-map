@@ -686,6 +686,75 @@
                 <p id="scriptDescription" class="text-[11px] text-slate-400 font-sans mt-2"></p>
             </div>
         </section>
+
+        <!-- Educational Reference Panel (CGNAT, Marco Civil & Full-Cone / EIN) -->
+        <details id="eduGuideDetails" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <summary class="px-5 py-3.5 cursor-pointer flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 select-none hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <span class="flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-4 h-4 vendor-accent-text"></i>
+                    Guia Técnico: CGNAT Determinístico (Sem Servidor de Log), Marco Civil &amp; Full-Cone / EIN
+                </span>
+                <i data-lucide="chevron-down" class="w-4 h-4 chevron-icon transition-transform duration-200"></i>
+            </summary>
+
+            <div class="px-5 pb-5 pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                    <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5 vendor-accent-text"></i>
+                        1. Sem Servidor de Log (RFC 7422 &amp; Marco Civil)
+                    </h3>
+                    <p>O mapeamento determinístico (<code>netmap</code> / <code>src-nat</code> / <code>fixed-nat</code>) atribui uma faixa fixa de portas para cada IP privado, dispensando logs por sessão TCP/UDP.</p>
+                    <ul class="list-disc pl-4 space-y-1 text-[11px]">
+                        <li><strong>Mapa congelado:</strong> arquive este script e a <em>Consulta HTML</em> a cada mudança de bloco.</li>
+                        <li><strong>Autenticação:</strong> guarde registros PPPoE/DHCP ligando assinante ao IPv4 privado <code>100.64.x.x</code>.</li>
+                        <li><strong>Relógio:</strong> mantenha NTP sincronizado em <strong>UTC</strong> em toda a rede.</li>
+                        <li><strong>Privacidade (Lei 12.965/2014):</strong> identifique apenas IP público, porta de origem e timestamp — <strong>nunca</strong> registre IP/conteúdo de destino.</li>
+                    </ul>
+                </div>
+
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                    <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <i data-lucide="layers" class="w-3.5 h-3.5 vendor-accent-text"></i>
+                        2. Endereçamento, Bypass &amp; Proporção (RFC 6598 / 1918 / BCP 38)
+                    </h3>
+                    <ul class="list-disc pl-4 space-y-1 text-[11px]">
+                        <li><strong>RFC 6598 (<code>100.64.0.0/10</code>):</strong> prefixo dedicado a CGNAT para evitar conflito com redes domésticas RFC 1918.</li>
+                        <li><strong>Bypass local (<code>notrack</code>):</strong> evita traduzir tráfego interno/gerência; prefira <code>Addr-List</code> para múltiplos prefixos.</li>
+                        <li><strong>Blackhole (<code>disabled=no</code>):</strong> descarta retornos sem sessão ativa e previne loops com o gateway padrão.</li>
+                        <li><strong>Trade-off de ratio:</strong> <code>1:32</code> (<code>2.016</code> portas) reduz exaustão em jogos, TLS e QUIC frente a <code>1:64</code> (<code>1.008</code>) ou <code>1:128</code> (<code>504</code>).</li>
+                    </ul>
+                </div>
+
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                    <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-500"></i>
+                        3. Full-Cone / EIN (RFC 5780 / RFC 5128) no RouterOS v7
+                    </h3>
+                    <p class="text-[11px]">Melhora NAT Traversal em jogos (NAT Open), VoIP/SIP, WebRTC e WireGuard (exclusivo <strong>UDP</strong>). No RouterOS v7 usa a ação <code>action=endpoint-independent-nat</code> (3 regras: <code>srcnat</code> + <code>dstnat</code> + <code>filter forward</code>), e não é ativada aqui porque:</p>
+                    <ul class="list-disc pl-4 space-y-1 text-[11px]">
+                        <li><strong>Risco de auditoria sem log:</strong> alocação dinâmica UDP em <code>srcnat</code> pode sair das faixas fixas do mapa, passando a exigir servidor de log (Syslog/IPFIX).</li>
+                        <li><strong>Custo de CPU:</strong> exige processamento adicional e mantém mapeamentos UDP abertos para qualquer host externo.</li>
+                    </ul>
+                    <pre class="mt-1 p-2 rounded bg-slate-900 text-slate-200 font-mono text-[10px] overflow-x-auto"># Referencia didatica v7 (requer validacao/syslog se usada fora do mapa fixo):
+/ip/firewall/nat/add chain=srcnat action=endpoint-independent-nat protocol=udp randomise-ports=no
+/ip/firewall/nat/add chain=dstnat action=endpoint-independent-nat protocol=udp randomise-ports=no
+/ip/firewall/filter/add chain=forward action=accept protocol=udp connection-nat-state=dstnat</pre>
+                </div>
+
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                    <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5 vendor-accent-text"></i>
+                        4. Boas Práticas por Plataforma
+                    </h3>
+                    <ul class="list-disc pl-4 space-y-1 text-[11px]">
+                        <li><strong>MikroTik hierárquico (<code>/24 → /N</code>):</strong> reduz busca linear na tabela NAT em comparação a milhares de regras <code>src-nat</code> planas.</li>
+                        <li><strong>FastTrack (<code>hw-offload</code>):</strong> acelera conexões já estabelecidas em v7 com switch chip compatível; desmarque se o modelo processar via CPU.</li>
+                        <li><strong>Carga incremental:</strong> use <em>Numeração Inicial das Chains</em> sequencial (<code>0</code>, <code>32</code>, <code>64</code>…) ao adicionar novos blocos públicos e desative FastTrack duplicado.</li>
+                        <li><strong>A10 ACOS:</strong> <code>use-all-nat-ips</code> distribui assinantes entre todos os IPs públicos do pool com proporção automática.</li>
+                    </ul>
+                </div>
+            </div>
+        </details>
     </main>
 
     <!-- Footer -->
@@ -1777,7 +1846,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
   $('portInput').min = cfg.startPort;
   $('portInput').max = maxPort;
   $('portHint').textContent = '(' + cfg.startPort + '–' + maxPort + ')';
-  $('footLine').textContent = 'Relatório offline gerado em ' + cfg.generatedAt + ' · Pool privado: ' + cfg.labelPrivate + ' · Origem: https://thglex.github.io/cgnat-map/ · Valide se corresponde às regras ativas no equipamento.';
+  $('footLine').textContent = 'Relatório offline gerado em ' + cfg.generatedAt + ' · Pool privado: ' + cfg.labelPrivate + ' · Origem: https://thglex.github.io/cgnat-map/ · Auditoria (Marco Civil): mantenha NTP em UTC, registre histórico de mudanças do mapa + autenticação e nunca logue destino.';
 
   function render() {
     const count = filteredIndices ? filteredIndices.length : cfg.totalPrivate;
