@@ -491,17 +491,16 @@
 
                 <div class="px-5 pb-5 pt-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <!-- MikroTik Unified Mapping Mode -->
-                        <div class="mtk-field sm:col-span-2">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Modo de Mapeamento</span>
-                            <input type="hidden" id="mtkMappingMode" value="netmap-grouped">
+                        <div class="mtk-field">
+                            <label for="mtkMappingMode" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Modo de Mapeamento</label>
                             <input type="hidden" id="mtkMethod" value="netmap">
                             <input type="hidden" id="mtkRuleMode" value="netmap">
-                            <div class="seg-group" role="radiogroup" aria-label="Modo de Mapeamento MikroTik" data-seg-for="mtkMappingMode">
-                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap-grouped" onclick="setSegmented('mtkMappingMode', 'netmap-grouped')">Netmap Agrupado</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="netmap-srcnat" onclick="setSegmented('mtkMappingMode', 'netmap-srcnat')">Intercalado (src-nat)</button>
-                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="sequential-srcnat" onclick="setSegmented('mtkMappingMode', 'sequential-srcnat')">Sequencial (src-nat)</button>
-                            </div>
-                            <p class="text-[10px] text-slate-500 mt-1">Padrão: Netmap Agrupado (intercalado em sub-chains <code>action=netmap</code>, menos regras e menor carga de CPU).</p>
+                            <select id="mtkMappingMode" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs vendor-ring transition">
+                                <option value="netmap-grouped" selected>Netmap Agrupado (Padrão)</option>
+                                <option value="netmap-srcnat">Intercalado (src-nat)</option>
+                                <option value="sequential-srcnat">Sequencial (src-nat)</option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-1">Sub-chains <code>action=netmap</code> reduzem regras e CPU.</p>
                         </div>
 
                         <!-- In-Interface -->
@@ -1067,6 +1066,11 @@
             document.getElementById('btnExportCsv').addEventListener('click', exportToCSV);
             const btnCopySummary = document.getElementById('btnCopySummary');
             if (btnCopySummary) btnCopySummary.addEventListener('click', copyLiveSummary);
+            const mtkMappingModeEl = document.getElementById('mtkMappingMode');
+            if (mtkMappingModeEl) mtkMappingModeEl.addEventListener('change', () => {
+                syncMtkMappingMode(mtkMappingModeEl.value);
+                updateLiveSummary();
+            });
             document.getElementById('searchInput').addEventListener('input', () => {
                 currentPage = 1;
                 applyAllFiltersAndSearch();
@@ -1255,6 +1259,22 @@
             }
         }
 
+        function syncMtkMappingMode(value) {
+            const methodEl = document.getElementById('mtkMethod');
+            const ruleEl = document.getElementById('mtkRuleMode');
+            if (value === 'netmap-grouped') {
+                if (methodEl) methodEl.value = 'netmap';
+                if (ruleEl) ruleEl.value = 'netmap';
+            } else if (value === 'netmap-srcnat') {
+                if (methodEl) methodEl.value = 'netmap';
+                if (ruleEl) ruleEl.value = 'srcnat';
+            } else {
+                if (methodEl) methodEl.value = 'sequential';
+                if (ruleEl) ruleEl.value = 'srcnat';
+            }
+            updateVendorBadge();
+        }
+
         function setSegmented(fieldId, value) {
             const input = document.getElementById(fieldId);
             if (!input) return;
@@ -1266,19 +1286,7 @@
                 });
             }
             if (fieldId === 'mtkMappingMode') {
-                const methodEl = document.getElementById('mtkMethod');
-                const ruleEl = document.getElementById('mtkRuleMode');
-                if (value === 'netmap-grouped') {
-                    if (methodEl) methodEl.value = 'netmap';
-                    if (ruleEl) ruleEl.value = 'netmap';
-                } else if (value === 'netmap-srcnat') {
-                    if (methodEl) methodEl.value = 'netmap';
-                    if (ruleEl) ruleEl.value = 'srcnat';
-                } else {
-                    if (methodEl) methodEl.value = 'sequential';
-                    if (ruleEl) ruleEl.value = 'srcnat';
-                }
-                updateVendorBadge();
+                syncMtkMappingMode(value);
             }
             if (fieldId === 'mtkMethod' || fieldId === 'a10Method' || fieldId === 'hwPlatform') updateVendorBadge();
             if (fieldId === 'ignoreOption') {
@@ -2817,7 +2825,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('privateSubnet').value = '100.64.0.0/22';
             document.getElementById('publicSubnet').value = '203.0.113.0/27';
             document.getElementById('ratioSelect').value = '32';
-            setSegmented('mtkMappingMode', 'netmap-grouped');
+            document.getElementById('mtkMappingMode').value = 'netmap-grouped';
+            syncMtkMappingMode('netmap-grouped');
             setSegmented('mtkProtocol', 'tcpudp');
             setSegmented('a10Method', 'use-all-nat-ips');
             document.getElementById('a10InsideListName').value = 'Inside_Pool01';
