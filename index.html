@@ -461,26 +461,6 @@
                             <p class="text-[10px] text-slate-500 mt-1">Sufixo inicial (ex.: CGNAT_0, CGNAT_1...).</p>
                         </div>
 
-                        <!-- Full-Cone / EIN (RFC 5780) -->
-                        <div class="mtk-field lg:col-span-2">
-                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Full-Cone / EIN (RFC 5780 · UDP)</span>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <input type="hidden" id="fullConeOption" value="n">
-                                <div class="seg-group" role="radiogroup" aria-label="Full-Cone / EIN" data-seg-for="fullConeOption">
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('fullConeOption', 'n')">Inativo</button>
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('fullConeOption', 's')">Ativo (EIN UDP)</button>
-                                </div>
-                                <input type="hidden" id="fullConeScope" value="pool">
-                                <div class="seg-group" role="radiogroup" aria-label="Escopo Full-Cone" data-seg-for="fullConeScope">
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="pool" onclick="setSegmented('fullConeScope', 'pool')">Por Pool</button>
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="chain" onclick="setSegmented('fullConeScope', 'chain')">Por IP (/32)</button>
-                                </div>
-                            </div>
-                            <p id="fullConeHelp" class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                Desativado. Quando ativo no RouterOS v7, gera regras <code>dstnat</code> UDP com <code>endpoint-independent-nat=yes</code>.
-                            </p>
-                        </div>
-
                         <!-- A10 Inside IP-List Name -->
                         <div class="a10-field hidden">
                             <label for="a10InsideListName" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -736,8 +716,7 @@
             portsPerUser: 0,
             startPort: 1024,
             unusedPorts: 0,
-            protocol: 'tcpudp',
-            fullCone: { enabled: false, scope: 'pool', rosSupported: true }
+            protocol: 'tcpudp'
         };
 
         let currentTab = 'table';
@@ -889,7 +868,7 @@
                     }
                 }
             }
-            if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption' || fieldId === 'rosVersionSelect' || fieldId === 'blackholeOption' || fieldId === 'fullConeOption' || fieldId === 'fullConeScope') {
+            if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption' || fieldId === 'rosVersionSelect' || fieldId === 'blackholeOption') {
                 syncDisabledFields();
             }
             updateLiveSummary();
@@ -952,22 +931,6 @@
                 else if (!isV7) hwHelp.textContent = 'Disponível apenas no RouterOS v7.';
                 else if (hwChk.checked) hwHelp.innerHTML = 'Usa <code>hw-offload=yes</code> (switch chip compatível).';
                 else hwHelp.textContent = 'Processa FastTrack via CPU (sem switch chip).';
-            }
-            const fcOpt = document.getElementById('fullConeOption').value;
-            const fcScopeDisabled = fcOpt !== 's' || !isV7;
-            const fcScopeGroup = document.querySelector('[data-seg-for="fullConeScope"]');
-            if (fcScopeGroup) {
-                fcScopeGroup.querySelectorAll('.seg-btn').forEach(btn => { btn.disabled = fcScopeDisabled; });
-            }
-            const fcHelp = document.getElementById('fullConeHelp');
-            if (fcHelp) {
-                if (fcOpt !== 's') {
-                    fcHelp.innerHTML = 'Desativado. Quando ativo no RouterOS v7, gera regras <code>dstnat</code> UDP com <code>endpoint-independent-nat=yes</code>.';
-                } else if (!isV7) {
-                    fcHelp.innerHTML = '⚠ RouterOS v6 não suporta <code>endpoint-independent-nat=yes</code>; o parâmetro será omitido no script.';
-                } else {
-                    fcHelp.innerHTML = 'RouterOS v7 EIN UDP ativo. Revise <code>/ip/firewall/filter</code> (<code>forward</code>/<code>input</code>) para retorno UDP.';
-                }
             }
         }
 
@@ -1223,10 +1186,6 @@
                     }
                 }
 
-                const fcEnabled = document.getElementById('fullConeOption').value === 's';
-                const fcScope = document.getElementById('fullConeScope').value || 'pool';
-                const rosVerForMeta = document.getElementById('rosVersionSelect').value;
-
                 parsedPoolsMeta = {
                     platform: 'mikrotik',
                     method: mtkMethod,
@@ -1238,12 +1197,7 @@
                     portsPerUser,
                     startPort,
                     unusedPorts,
-                    protocol,
-                    fullCone: {
-                        enabled: fcEnabled,
-                        scope: fcScope,
-                        rosSupported: rosVerForMeta === 'v7'
-                    }
+                    protocol
                 };
 
                 document.getElementById('statPortsPerUser').textContent = portsPerUser.toLocaleString('pt-BR');
@@ -1381,8 +1335,6 @@
                 const jumpChain = document.getElementById('jumpChainName').value.trim() || 'CGNAT';
                 const chainSeqStart = Math.max(0, parseInt(document.getElementById('chainSequence').value, 10) || 0);
                 const fasttrackOpt = document.getElementById('fasttrackOption').value;
-                const fullConeEnabled = document.getElementById('fullConeOption').value === 's';
-                const fullConeScope = document.getElementById('fullConeScope').value || 'pool';
 
                 const protos = protocol === 'tcpudp' ? ['tcp', 'udp'] : ['tcp'];
                 const mtkInAttr = (cgnatOpt === 's' && cgnatName)
@@ -1419,19 +1371,15 @@
                     ? `${jumpChain}_${chainSeqStart}..${chainSeqStart + Math.ceil(parsedPoolsMeta.totalPrivate / parsedPoolsMeta.publicSegments[0].count) - 1}`
                     : jumpChain;
 
-                const hdrEin = fullConeEnabled
-                    ? (rosVersion === 'v7' ? `Ativo (EIN UDP · ${fullConeScope})` : 'Incompativel no RouterOS v6 (omitido)')
-                    : 'Inativo';
-
                 let script = `# ========================================================\n`;
                 script += `# CGNAT DETERMINISTICO - MIKROTIK ROUTEROS (${rosVersion.toUpperCase()})\n`;
                 script += `# Metodo: ${parsedPoolsMeta.method} | Regras: ${useGroupedNetmap ? 'netmap hierarquico' : 'src-nat individual'}\n`;
                 script += `# Assinantes: ${parsedPoolsMeta.totalPrivate} | IPs Publicos: ${parsedPoolsMeta.totalPublic}\n`;
                 script += `# Proporcao: 1:${parsedPoolsMeta.usersPerNatIp} | Portas/cliente: ${parsedPoolsMeta.portsPerUser} (inicio ${parsedPoolsMeta.startPort})\n`;
                 script += `# Protocolos: ${protocol === 'tcpudp' ? 'TCP/UDP' : 'TCP'} | Chains: ${hdrChains}\n`;
-                script += `# FastTrack: ${hdrFt} | Bloco Publico: ${hdrBh}\n`;
+                script += `# FastTrack: ${hdrFt} | Blackhole: ${hdrBh}\n`;
                 script += `# WAN (srcnat): ${hdrWan} | LAN: ${hdrLan}\n`;
-                script += `# Bypass: ${hdrBypass} | Full-Cone (RFC 5780): ${hdrEin}\n`;
+                script += `# Bypass: ${hdrBypass}\n`;
                 script += `# Gerado em: ${new Date().toLocaleString('pt-BR')}\n`;
                 script += `# ========================================================\n\n`;
 
@@ -1616,32 +1564,6 @@
                     scriptDesc.textContent = `* Modo src-nat individual (${natRulesCount.toLocaleString('pt-BR')} regras NAT) para RouterOS ${rosVersion.toUpperCase()}.`;
                 }
 
-                // 6. Full-Cone / EIN (RFC 5780 - UDP)
-                if (fullConeEnabled) {
-                    script += `\n# FULL-CONE / EIN (RFC 5780)\n`;
-                    if (rosVersion === 'v7') {
-                        script += `# AVISO: Revise /ip/firewall/filter (forward/input) para permitir retorno UDP nas conexoes EIN.\n`;
-                        parsedPoolsMeta.publicSegments.forEach(seg => {
-                            if (fullConeScope === 'pool') {
-                                if (!seg.isCidr) {
-                                    script += `# AVISO: Range ${seg.raw} nao e CIDR valido para dstnat EIN; ajuste manualmente.\n`;
-                                    return;
-                                }
-                                script += `${cmd.nat} chain=dstnat protocol=udp dst-address=${seg.raw} action=accept endpoint-independent-nat=yes comment=CGNAT_EIN_RFC5780\n`;
-                                natRulesCount++;
-                            } else {
-                                for (let offset = 0; offset < seg.count; offset++) {
-                                    const ip = intToIp((seg.startInt + offset) >>> 0);
-                                    script += `${cmd.nat} chain=dstnat protocol=udp dst-address=${ip}/32 action=accept endpoint-independent-nat=yes comment=CGNAT_EIN_RFC5780\n`;
-                                    natRulesCount++;
-                                }
-                            }
-                        });
-                    } else {
-                        script += `# AVISO: endpoint-independent-nat=yes nao e suportado no RouterOS v6 (requer v7). Nenhuma regra EIN gerada.\n`;
-                    }
-                }
-
                 scriptArea.value = script;
                 return { natRules: natRulesCount };
 
@@ -1703,7 +1625,6 @@
                 publicSegments: parsedPoolsMeta.publicSegments.map(s => [s.startInt, s.count]),
                 labelPublic: document.getElementById('publicSubnet').value.trim(),
                 labelPrivate: document.getElementById('privateSubnet').value.trim(),
-                fullCone: parsedPoolsMeta.fullCone || { enabled: false, scope: 'pool', rosSupported: true },
                 generatedAt: new Date().toLocaleString('pt-BR')
             };
 
@@ -1851,10 +1772,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
   }
 
   const maxPort = cfg.startPort + cfg.usersPerNatIp * cfg.portsPerUser - 1;
-  const einNote = (cfg.fullCone && cfg.fullCone.enabled)
-    ? (cfg.fullCone.rosSupported ? ' · Full-Cone EIN UDP (RFC 5780, ' + cfg.fullCone.scope + ')' : ' · EIN RFC 5780 (indisponível no v6)')
-    : '';
-  $('metaLine').textContent = cfg.platform.toUpperCase() + ' (' + cfg.method + ') · ' + cfg.labelPublic + ' · ' + nf.format(cfg.totalPrivate) + ' IPs privados · ' + nf.format(cfg.portsPerUser) + ' portas/IP' + einNote;
+  $('metaLine').textContent = cfg.platform.toUpperCase() + ' (' + cfg.method + ') · ' + cfg.labelPublic + ' · ' + nf.format(cfg.totalPrivate) + ' IPs privados · ' + nf.format(cfg.portsPerUser) + ' portas/IP';
   $('protoLabel').textContent = cfg.protocol === 'tcpudp' ? 'TCP e UDP' : 'TCP';
   $('portInput').min = cfg.startPort;
   $('portInput').max = maxPort;
@@ -2057,8 +1975,6 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('jumpChainName').value = 'CGNAT';
             document.getElementById('chainSequence').value = '0';
             setSegmented('fasttrackOption', 's');
-            setSegmented('fullConeOption', 'n');
-            setSegmented('fullConeScope', 'pool');
             syncDisabledFields();
             setHwOffload(true);
             document.getElementById('searchInput').value = '';
@@ -2502,12 +2418,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 } else {
                     natCore = effectivePriv.segments.length + (effectivePriv.total * protosCount);
                 }
-                const fcOpt = document.getElementById('fullConeOption').value;
-                const fcScope = document.getElementById('fullConeScope').value || 'pool';
-                const einRules = (fcOpt === 's' && ros === 'v7')
-                    ? (fcScope === 'pool' ? publicPool.segments.filter(s => s.isCidr).length : publicPool.total)
-                    : 0;
-                const totalRules = bhRules + addrListRules + ftRules + rawRules + natBypass + natCore + einRules;
+                const totalRules = bhRules + addrListRules + ftRules + rawRules + natBypass + natCore;
 
                 listEl.appendChild(makeSummaryRow('Plataforma', `RouterOS ${ros === 'v7' ? 'v7 (slash)' : 'v6'}`, true));
                 listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${publicPool.segments[0].startIp}–${publicPool.segments[publicPool.segments.length - 1].endIp})`));
@@ -2531,10 +2442,6 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                         ? 'blackhole prefixo (disabled=no)'
                         : (bhOpt === '32' ? `blackhole /32 (${publicPool.total})` : `loopback "${bhIf || 'lo'}" (${publicPool.total})`));
                 listEl.appendChild(makeSummaryRow('Bloco Público', bhLabel));
-                const fcLabel = fcOpt !== 's'
-                    ? 'Inativo'
-                    : (ros === 'v7' ? `v7 EIN UDP (${einRules} dstnat)` : '⚠ v6 sem suporte');
-                listEl.appendChild(makeSummaryRow('Full-Cone (RFC 5780)', fcLabel, fcOpt === 's' && ros === 'v7'));
             } else {
                 const a10Method = document.getElementById('a10Method').value;
                 const insideName = document.getElementById('a10InsideListName').value.trim() || 'Inside_Pool01';
