@@ -4,6 +4,12 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [v2.3.1] - 2026-12-24 (`122585d`)
+
+### Corrigido
+- `<title>` de `index.html` atualizado para `CGNAT Map Generator — Fixed-NAT determinístico (RFC 6598)`, removendo a menção obsoleta `(MikroTik & A10)`.
+- `README.md` atualizado para refletir os 4 fabricantes suportados (**MikroTik**, **A10**, **Huawei** e **Linux**), removendo a referência antiga à *"Versão 5"*.
+
 ## [v2.3.0] - 2026-12-24 (`9c2b0cb`)
 
 ### Alterado
