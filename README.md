@@ -3,7 +3,7 @@
 Gerador web single-file de mapeamento determinístico de portas CGNAT (Fixed-NAT) em conformidade com a **RFC 6598**, voltado para operação de redes ISP e engenharia de borda.
 
 - **Acesso online (GitHub Pages):** https://thglex.github.io/cgnat-map/
-- **Histórico de versões:** consulte o [CHANGELOG.md](CHANGELOG.md) (tags SemVer `v1.0.0` – `v2.4.0`).
+- **Histórico de versões:** consulte o [CHANGELOG.md](CHANGELOG.md) (tags SemVer `v1.0.0` – `v2.4.1`).
 
 ## Fabricantes Suportados
 

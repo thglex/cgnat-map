@@ -4,6 +4,12 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [v2.4.1] - 2026-12-25 (`b638c6e`)
+
+### Alterado
+- **MikroTik — Configurações Avançadas:** os controles redundantes `Algoritmo de Alocação` e `Formato das Regras no Script` foram unificados no seletor **Modo de Mapeamento** (`Netmap` | `Intercalado` | `Sequencial`), preservando o mesmo padrão de geração (`mtkMethod` e `mtkRuleMode` ocultos) e reorganizando os 6 controles em uma grade `2 × 3` vertical uniforme.
+- Placeholder do campo **Nº de Assinantes** (`#subscriberCount`) atualizado para `Ex: 2548`.
+
 ## [v2.4.0] - 2026-12-25 (`b05c3a7`)
 
 ### Adicionado
