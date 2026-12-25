@@ -725,7 +725,7 @@
                     </ul>
                 </div>
 
-                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2 mtk-field">
                     <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                         <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-500"></i>
                         3. Full-Cone / EIN (RFC 5780 / RFC 5128) no RouterOS v7
@@ -741,16 +741,29 @@
 /ip/firewall/filter/add chain=forward action=accept protocol=udp connection-nat-state=dstnat</pre>
                 </div>
 
-                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2 mtk-field">
                     <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                         <i data-lucide="cpu" class="w-3.5 h-3.5 vendor-accent-text"></i>
-                        4. Boas Práticas por Plataforma
+                        4. Boas Práticas — MikroTik RouterOS
                     </h3>
                     <ul class="list-disc pl-4 space-y-1 text-[11px]">
-                        <li><strong>MikroTik hierárquico (<code>/24 → /N</code>):</strong> reduz busca linear na tabela NAT em comparação a milhares de regras <code>src-nat</code> planas.</li>
-                        <li><strong>FastTrack (<code>hw-offload</code>):</strong> acelera conexões já estabelecidas em v7 com switch chip compatível; desmarque se o modelo processar via CPU.</li>
+                        <li><strong>Hierarquia <code>netmap</code> (<code>/24 → /N</code>):</strong> reduz busca linear na tabela NAT em comparação a milhares de regras <code>src-nat</code> planas.</li>
+                        <li><strong>FastTrack (<code>hw-offload</code>):</strong> acelera conexões estabelecidas em v7 com switch chip compatível; desmarque se o modelo processar via CPU.</li>
                         <li><strong>Carga incremental:</strong> use <em>Numeração Inicial das Chains</em> sequencial (<code>0</code>, <code>32</code>, <code>64</code>…) ao adicionar novos blocos públicos e desative FastTrack duplicado.</li>
-                        <li><strong>A10 ACOS:</strong> <code>use-all-nat-ips</code> distribui assinantes entre todos os IPs públicos do pool com proporção automática.</li>
+                        <li><strong>Bypass &amp; saída:</strong> <code>out-interface</code>/<code>out-interface-list</code> apenas em <code>chain=srcnat</code>; prefira <code>Addr-List</code> com <code>notrack</code> bidirecional para múltiplos prefixos.</li>
+                    </ul>
+                </div>
+
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2 a10-field hidden md:col-span-2">
+                    <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5 vendor-accent-text"></i>
+                        3. Boas Práticas — A10 Networks (ACOS Fixed-NAT)
+                    </h3>
+                    <ul class="list-disc pl-4 space-y-1 text-[11px]">
+                        <li><strong>Método <code>use-all-nat-ips</code>:</strong> distribui assinantes de forma intercalada por todos os IPs públicos do pool (balanceamento uniforme).</li>
+                        <li><strong>Método <code>use-least-nat-ips</code>:</strong> preenche todas as faixas de portas do primeiro IP público antes de avançar ao próximo.</li>
+                        <li><strong>Pools e <code>ip-list</code>:</strong> múltiplos ranges são suportados em <code>ip-list</code>; proporção e portas/assinante são calculadas automaticamente.</li>
+                        <li><strong>Verificação no equipamento:</strong> <code>show cgnv6 fixed-nat inside-user &lt;IP_PRIVADO&gt;</code> e <code>show cgnv6 fixed-nat nat-address &lt;IP_PUBLICO&gt;</code>.</li>
                     </ul>
                 </div>
             </div>
