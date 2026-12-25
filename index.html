@@ -193,22 +193,37 @@
                 <div role="tablist" aria-label="Plataforma" class="inline-flex rounded-lg p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
                     <button type="button" id="vendorBtnMikrotik" role="tab" aria-selected="true" onclick="setPlatform('mikrotik')"
                             class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-sm">
-                        <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                        <svg class="vendor-icon w-3.5 h-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="14" width="18" height="6" rx="1.5"/>
+                            <path d="M7 17h.01M11 17h.01M12 10v4"/>
+                            <path d="M8.5 7.5a5 5 0 0 1 7 0"/>
+                            <path d="M5.5 4.5a9 9 0 0 1 13 0"/>
+                        </svg>
                         <span>MikroTik</span>
                     </button>
                     <button type="button" id="vendorBtnA10" role="tab" aria-selected="false" onclick="setPlatform('a10')"
                             class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 opacity-50"></span>
+                        <svg class="vendor-icon w-3.5 h-3.5 shrink-0 text-emerald-500 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z"/>
+                            <path d="m9.5 14 2.5-5 2.5 5M10.4 12.2h3.2"/>
+                        </svg>
                         <span>A10</span>
                     </button>
                     <button type="button" id="vendorBtnHuawei" role="tab" aria-selected="false" onclick="setPlatform('huawei')"
                             class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
-                        <span class="w-2 h-2 rounded-full bg-red-500 opacity-50"></span>
+                        <svg class="vendor-icon w-3.5 h-3.5 shrink-0 text-red-500 opacity-50" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 18c-.5-3-2-6.5-4.5-9.2a.8.8 0 0 1 1.1-1.1C10.5 9.6 11.4 12 12 15c.6-3 1.5-5.4 3.4-7.3a.8.8 0 0 1 1.1 1.1C14 11.5 12.5 15 12 18Z"/>
+                            <path d="M10.5 18.6c-2-1.8-4.5-3.2-7-3.8a.75.75 0 0 1 .3-1.5c2.6.6 5.2 2 7.2 3.9a.75.75 0 0 1-.5 1.4Z"/>
+                            <path d="M13.5 18.6a.75.75 0 0 1-.5-1.4c2-1.9 4.6-3.3 7.2-3.9a.75.75 0 0 1 .3 1.5c-2.5.6-5 2-7 3.8Z"/>
+                        </svg>
                         <span>Huawei</span>
                     </button>
                     <button type="button" id="vendorBtnLinux" role="tab" aria-selected="false" onclick="setPlatform('linux')"
                             class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
-                        <span class="w-2 h-2 rounded-full bg-amber-500 opacity-50"></span>
+                        <svg class="vendor-icon w-3.5 h-3.5 shrink-0 text-amber-500 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="16" rx="2"/>
+                            <path d="m7 9 3 3-3 3M13 15h4"/>
+                        </svg>
                         <span>Linux</span>
                     </button>
                 </div>
@@ -1104,10 +1119,10 @@
             btnLinux.className = platform === 'linux'
                 ? 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-amber-700 dark:text-amber-400 shadow-sm'
                 : idleBtn;
-            btnMtk.querySelector('span').className = platform === 'mikrotik' ? 'w-2 h-2 rounded-full bg-sky-500' : 'w-2 h-2 rounded-full bg-sky-500 opacity-50';
-            btnA10.querySelector('span').className = platform === 'a10' ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-emerald-500 opacity-50';
-            btnHw.querySelector('span').className = platform === 'huawei' ? 'w-2 h-2 rounded-full bg-red-500' : 'w-2 h-2 rounded-full bg-red-500 opacity-50';
-            btnLinux.querySelector('span').className = platform === 'linux' ? 'w-2 h-2 rounded-full bg-amber-500' : 'w-2 h-2 rounded-full bg-amber-500 opacity-50';
+            btnMtk.querySelector('svg').classList.toggle('opacity-50', platform !== 'mikrotik');
+            btnA10.querySelector('svg').classList.toggle('opacity-50', platform !== 'a10');
+            btnHw.querySelector('svg').classList.toggle('opacity-50', platform !== 'huawei');
+            btnLinux.querySelector('svg').classList.toggle('opacity-50', platform !== 'linux');
 
             mtkFields.forEach(el => el.classList.toggle('hidden', platform !== 'mikrotik'));
             a10Fields.forEach(el => el.classList.toggle('hidden', platform !== 'a10'));
