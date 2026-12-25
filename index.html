@@ -274,7 +274,7 @@
                         </label>
                         <input type="text" id="privateSubnet" value="100.64.0.0/22" placeholder="Ex: 100.64.0.0 ou 100.64.0.0/22" required
                                class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">CIDR, range, lista ou IP inicial único (MikroTik).</p>
+                        <p id="privateSubnetHelp" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">CIDR, range, lista ou IP inicial único (expande automaticamente).</p>
                     </div>
 
                     <!-- Public Subnet -->
@@ -284,7 +284,7 @@
                         </label>
                         <input type="text" id="publicSubnet" value="203.0.113.0/27" placeholder="Ex: 203.0.113.0/27, 198.51.100.0/27" required
                                class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Múltiplos blocos/ranges separados por vírgula.</p>
+                        <p id="publicSubnetHelp" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Múltiplos blocos/ranges separados por vírgula.</p>
                     </div>
 
                     <!-- MikroTik Ratio -->
@@ -1206,18 +1206,28 @@
             hwFields.forEach(el => el.classList.toggle('hidden', platform !== 'huawei'));
             linuxFields.forEach(el => el.classList.toggle('hidden', platform !== 'linux'));
 
+            const privHelp = document.getElementById('privateSubnetHelp');
+            const pubHelp = document.getElementById('publicSubnetHelp');
             if (platform === 'mikrotik') {
                 document.getElementById('advVendorLabel').textContent = 'MikroTik RouterOS';
                 document.getElementById('scriptExtLabel').textContent = '.rsc';
+                if (privHelp) privHelp.textContent = 'CIDR, range, lista ou IP inicial único (expande automaticamente).';
+                if (pubHelp) pubHelp.textContent = 'Múltiplos blocos/ranges separados por vírgula.';
             } else if (platform === 'a10') {
                 document.getElementById('advVendorLabel').textContent = 'A10 Networks ACOS';
                 document.getElementById('scriptExtLabel').textContent = '.txt';
+                if (privHelp) privHelp.textContent = 'CIDR, range ou lista de IPs privados.';
+                if (pubHelp) pubHelp.textContent = 'Múltiplos blocos/ranges separados por vírgula.';
             } else if (platform === 'huawei') {
                 document.getElementById('advVendorLabel').textContent = 'Huawei VSUP / USG';
                 document.getElementById('scriptExtLabel').textContent = '.txt';
+                if (privHelp) privHelp.textContent = 'CIDR, range ou lista de IPs privados.';
+                if (pubHelp) pubHelp.textContent = 'Múltiplos blocos/ranges separados por vírgula.';
             } else {
                 document.getElementById('advVendorLabel').textContent = 'Linux (nftables)';
                 document.getElementById('scriptExtLabel').textContent = '.nft';
+                if (privHelp) privHelp.textContent = 'CIDR ou IP inicial único alinhado ao bloco público.';
+                if (pubHelp) pubHelp.textContent = 'Um único bloco CIDR público (ex.: 203.0.113.0/27).';
             }
             updateVendorBadge();
             updateSubscriberRecommendation();
@@ -3601,6 +3611,13 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             }
         }
 
+        function formatPoolPrefixes(pool) {
+            if (!pool || !Array.isArray(pool.segments) || pool.segments.length === 0) return '—';
+            const parts = pool.segments.map(seg => seg.isCidr ? `${seg.startIp}/${seg.maskBits}` : `${seg.startIp}–${seg.endIp}`);
+            if (parts.length <= 2) return parts.join(', ');
+            return `${parts.slice(0, 2).join(', ')} (+${parts.length - 2})`;
+        }
+
         function makeSummaryRow(label, value, highlight = false) {
             const div = document.createElement('div');
             div.className = 'py-1.5 flex items-baseline justify-between gap-3';
@@ -3718,8 +3735,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 const totalRules = bhRules + addrListRules + ftRules + rawRules + natBypass + natCore;
 
                 listEl.appendChild(makeSummaryRow('Plataforma', `RouterOS ${ros === 'v7' ? 'v7 (slash)' : 'v6'}`, true));
-                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${publicPool.segments[0].startIp}–${publicPool.segments[publicPool.segments.length - 1].endIp})`));
-                listEl.appendChild(makeSummaryRow('Assinantes', `${effectivePriv.total.toLocaleString('pt-BR')} (${effectivePriv.segments[0].startIp}–${effectivePriv.segments[effectivePriv.segments.length - 1].endIp})`));
+                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
+                listEl.appendChild(makeSummaryRow('Assinantes', `${effectivePriv.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(effectivePriv)})`));
                 listEl.appendChild(makeSummaryRow('Portas / Cliente', `${portsPerUser.toLocaleString('pt-BR')} (1:${ratio}, sobra ${unused})`, true));
                 listEl.appendChild(makeSummaryRow('1º Intervalo', `${startPort}–${startPort + portsPerUser - 1}`));
                 listEl.appendChild(makeSummaryRow('Protocolos / Regras', `${proto === 'tcpudp' ? 'TCP+UDP' : 'TCP'} · ~${totalRules.toLocaleString('pt-BR')} regras`));
@@ -3750,8 +3767,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 setStatus(portsPerUser >= 1 ? 'Pronto' : 'Insuficiente', portsPerUser >= 1);
 
                 listEl.appendChild(makeSummaryRow('Plataforma', `A10 ACOS (${a10Method})`, true));
-                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${publicPool.segments[0].startIp}–${publicPool.segments[publicPool.segments.length - 1].endIp})`));
-                listEl.appendChild(makeSummaryRow('Assinantes', `${privatePool.total.toLocaleString('pt-BR')} (${privatePool.segments[0].startIp}–${privatePool.segments[privatePool.segments.length - 1].endIp})`));
+                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
+                listEl.appendChild(makeSummaryRow('Assinantes', `${privatePool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(privatePool)})`));
                 listEl.appendChild(makeSummaryRow('Portas / Cliente', `${portsPerUser >= 1 ? portsPerUser.toLocaleString('pt-BR') : '0'} (1:${usersPerNat}, sobra ${Math.max(0, unused)})`, true));
                 listEl.appendChild(makeSummaryRow('1º Intervalo', portsPerUser >= 1 ? `${startPort}–${startPort + portsPerUser - 1}` : '—'));
                 listEl.appendChild(makeSummaryRow('IP-List Inside', insideName));
@@ -3777,8 +3794,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 setStatus(ok ? 'Pronto' : 'Insuficiente', ok);
 
                 listEl.appendChild(makeSummaryRow('Plataforma', hwPlatform === 'usg' ? 'Huawei USG6000F (V600R)' : 'Huawei VSUP (VRP)', true));
-                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${publicPool.segments[0].startIp}–${publicPool.segments[publicPool.segments.length - 1].endIp})`));
-                listEl.appendChild(makeSummaryRow('Assinantes', `${privatePool.total.toLocaleString('pt-BR')} / ${maxCap.toLocaleString('pt-BR')} máx`));
+                listEl.appendChild(makeSummaryRow('IPv4 Públicos', `${publicPool.total.toLocaleString('pt-BR')} (${formatPoolPrefixes(publicPool)})`));
+                listEl.appendChild(makeSummaryRow('Assinantes', `${privatePool.total.toLocaleString('pt-BR')} / ${maxCap.toLocaleString('pt-BR')} máx (${formatPoolPrefixes(privatePool)})`));
                 listEl.appendChild(makeSummaryRow('Bloco / Capacidade', `${portSize} portas (${blocksPerIp}/IP)`, true));
                 listEl.appendChild(makeSummaryRow('Faixa de Portas', `${startPort}–${endPort} (sobra ${Math.max(0, usable - blocksPerIp * portSize)})`));
                 listEl.appendChild(makeSummaryRow('IDs (Map/In/Glob)', `${mapId} / ${insidePoolId} / ${globalPoolId}`));
@@ -3802,9 +3819,15 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
 
                 setStatus(ok ? 'Pronto' : 'Revisar', ok);
 
+                const privEndInt = (privStartInt + requiredPriv - 1) >>> 0;
+                const privCidrAligned = isPowerOfTwo(requiredPriv) && ((privStartInt & (requiredPriv - 1)) >>> 0) === 0;
+                const privDisplay = privCidrAligned
+                    ? `${intToIp(privStartInt)}/${32 - Math.log2(requiredPriv)}`
+                    : `${intToIp(privStartInt)}–${intToIp(privEndInt)}`;
+
                 listEl.appendChild(makeSummaryRow('Plataforma', 'Linux (nftables)', true));
                 listEl.appendChild(makeSummaryRow('Bloco Público', isSinglePubCidr ? `${pubSeg.startIp}/${pubSeg.maskBits} (${blockSize} IPs)` : 'Requer CIDR único'));
-                listEl.appendChild(makeSummaryRow('Assinantes', `${requiredPriv.toLocaleString('pt-BR')} (${intToIp(privStartInt)}–${intToIp((privStartInt + requiredPriv - 1) >>> 0)})`));
+                listEl.appendChild(makeSummaryRow('Assinantes', `${requiredPriv.toLocaleString('pt-BR')} (${privDisplay})`));
                 listEl.appendChild(makeSummaryRow('Portas / Cliente', `${portsPerUser >= 1 ? portsPerUser.toLocaleString('pt-BR') : '0'} (1:${clients}, sobra ${Math.max(0, unused)})`, true));
                 listEl.appendChild(makeSummaryRow('1º Intervalo', portsPerUser >= 1 ? `${startPort}–${startPort + portsPerUser - 1}` : '—'));
                 listEl.appendChild(makeSummaryRow('Protocolos', protocol === 'tcpudp' ? 'TCP e UDP' : 'Só TCP'));
