@@ -4,6 +4,26 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [v2.4.0] - 2026-12-25 (`b05c3a7`)
+
+### Adicionado
+- **Planejador de Nº de Assinantes (`#subscriberCount`)** nas 4 plataformas, com banner `#subscriberRecommendBanner` e botão **Aplicar** (preservando IP base e modo IP inicial único no MikroTik/Linux; opção de range exato ou CIDR no Huawei; meta de portas/cliente `#a10TargetRatio` no A10).
+- **Erros acionáveis com botões de 1 clique (`#formErrorActions`)** respeitando `lastEditedField` e alinhamento de rede automático (`formatAlignedCidr`), além de aviso não bloqueante de densidade alta no A10.
+- **Botão copiar no card de resumo (`#btnCopySummary`)** e exibição de prefixos CIDR (`formatPoolPrefixes`) em `IPv4 Públicos` / `Bloco Público` e `Assinantes`.
+
+### Alterado
+- Validação e recálculo de inputs de texto/número alterados para `blur`, `change` e `Enter` (removido `syncInsideCidrToRatio()` e listener global `input` de `#cgnatForm`).
+- Textos de ajuda de `privateSubnet` e `publicSubnet` agora são dinâmicos por fabricante (sem vazamento entre plataformas).
+- Card de resumo mais compacto (`lg:col-span-3` / `lg:col-span-9`), reordenado para iniciar com `Plataforma`, `Assinantes` e `IPv4 Públicos` (ou `Bloco Público` no Linux), sem exibir `(disabled=no)` no resumo.
+- Terminologia do guia técnico atualizada: título global e card 2 neutros entre fabricantes; card exclusivo MikroTik atualizado para `Endpoint-Independent NAT (Full-Cone / EIM+EIF · RFC 4787)`.
+
+### Performance
+- Contagem de redes `/24` em `updateLiveSummary()` otimizada de loop com `Set` para aritmética $O(1)$.
+- Removido `lucide.createIcons()` de dentro de `showInlineError()`.
+
+### Corrigido
+- Evitada exibição simultânea e conflitante entre `#subscriberRecommendBanner` e `#formErrorBanner`, com ocultamento automático da recomendação quando os campos já correspondem aos valores sugeridos.
+
 ## [v2.3.1] - 2026-12-24 (`122585d`)
 
 ### Corrigido
