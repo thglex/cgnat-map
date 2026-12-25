@@ -1,16 +1,31 @@
 # CGNAT Map Generator (Fixed-NAT)
 
-Gerador web de mapeamento determinístico de portas CGNAT (Fixed-NAT) em conformidade com a **RFC 6598**, voltado para operação de redes ISP e engenharia de borda.
+Gerador web single-file de mapeamento determinístico de portas CGNAT (Fixed-NAT) em conformidade com a **RFC 6598**, voltado para operação de redes ISP e engenharia de borda.
 
-## Recursos e Novidades da Versão 5
-- **Campos Avançados do MikroTik:** 
-  - Seleção de Versão do RouterOS (`v6` / `v7`).
-  - Configuração de Interface LAN (*In-Interface*) com opção de ativação, desativação ou uso de lista de interfaces.
-  - Configuração de Interface WAN (*Out-Interface*) com suporte a nome específico ou lista.
-  - Bypass de Tráfego Local com opção de rede/lista e flag para regra em NAT/RAW.
-  - Rotas de Blackhole customizáveis (`blackhole`, `unreachable` ou `gateway/interface`).
-  - Definição customizada do nome da Chain de CGNAT (*jump-target*).
-  - Suporte a *Out-Interface* nas regras privadas.
-- **Lógica Otimizada de Mapeamento:** Mapeamento determinístico sequencial com suporte ampliado a qualquer máscara CIDR em blocos públicos (sem restrição a `/24`, suportando `/23`, `/22`, etc.).
-- **Suporte a A10 Networks:** Seletor de plataforma integrado para alternar perfeitamente entre MikroTik e A10 Networks.
-- **Busca, Filtros e Exportação:** Ferramentas de busca por IP:PORTA, filtros por coluna estilo planilha e exportação CSV.
+- **Acesso online (GitHub Pages):** https://thglex.github.io/cgnat-map/
+- **Histórico de versões:** consulte o [CHANGELOG.md](CHANGELOG.md) (tags SemVer `v1.0.0` – `v2.3.0`).
+
+## Fabricantes Suportados
+
+- **MikroTik (RouterOS v6 / v7):**
+  - Mapeamento determinístico `netmap` intercalado hierárquico (`chain=srcnat` → chains `CGNAT_<seq>`).
+  - Sintaxe com barra (`/ip/route/add`, `/ip/firewall/.../add`) para RouterOS v7 e legado para v6.
+  - Proporção padrão `1:32` (`2.016` portas com porta inicial `1024`), com expansão automática de IP inicial único e validação em tempo real de compatibilidade do CIDR Inside.
+  - `out-interface` / `out-interface-list` aplicados exclusivamente na `chain=srcnat` (padrão `Lista = WAN`, com aspas automáticas).
+  - FastTrack opcional com alternância `hw-offload=yes` (emitida apenas no RouterOS v7).
+  - Tratamento do bloco público (`Prefixo`, `/32`, `Loopback` com padrão `lo`, ou `Não`) com `disabled=no` explícito em rotas `# BLACKHOLE`.
+  - Bypass de tráfego local via `notrack` em `/ip/firewall/raw` (regras `src-address` e `dst-address` separadas) por prefixo único ou `Addr-List` (`CGNAT_BYPASS`).
+- **A10 (ACOS):**
+  - Alocação *striped fixed-nat* determinística, múltiplos ranges de pool e geração CLI ACOS.
+- **Huawei (VRP):**
+  - Cálculo determinístico de *Static Mapping* com geradores CLI separados para **VSUP** (`nat static-mapping`, `nat instance`, MQC) e **USG6000F** (`inside-ipv4-pool`, `port-block-size ... ip-first`, `nat-policy`).
+- **Linux (`nftables`):**
+  - Geração de regras SNAT determinísticas e controles de interface.
+
+## Recursos Gerais
+
+- **Resumo ao vivo:** painel lateral fixo em formato chave-valor cobrindo os parâmetros principais e configurações avançadas.
+- **Consulta HTML offline:** exportação de relatório 100% offline (CSP-seguro) com busca por IP/porta.
+- **Busca, filtros e exportação:** busca por `IP:PORTA`, filtros por coluna e exportação CSV.
+- **Guia técnico integrado:** documentação colapsável sobre CGNAT, Marco Civil da Internet e referência de EIN (RFC 5780), filtrada pelo fabricante selecionado.
+- **Zero build / Offline:** aplicação contida em `index.html`, com ícones SVG inline e temas claro/escuro.
