@@ -358,6 +358,29 @@
                                class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Padrão: 1024 (2.016 portas em 1:32).</p>
                     </div>
+
+                    <!-- Subscriber Count Planner (All Platforms) -->
+                    <div>
+                        <label for="subscriberCount" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Nº de Assinantes <span class="font-normal text-slate-400">(opcional)</span>
+                        </label>
+                        <input type="number" id="subscriberCount" min="1" step="1" placeholder="Ex: 1500"
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Sugere CIDRs Privado e Público compatíveis.</p>
+                    </div>
+
+                    <!-- A10 Target Ratio (Assistant Only) -->
+                    <div class="a10-field hidden">
+                        <label for="a10TargetRatio" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Meta de Portas / Cliente <span class="font-normal text-slate-400">(assistente)</span>
+                        </label>
+                        <select id="a10TargetRatio" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm vendor-ring transition">
+                            <option value="32" selected>~2.000 portas (1:32)</option>
+                            <option value="64">~1.000 portas (1:64)</option>
+                            <option value="128">~500 portas (1:128)</option>
+                        </select>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Usado apenas pela recomendação de assinantes.</p>
+                    </div>
                 </div>
 
                 <!-- Always-Visible MikroTik Quick Controls -->
@@ -413,6 +436,19 @@
                         </p>
                     </div>
                 </div>
+
+                    <!-- Subscriber Recommendation Banner -->
+                    <div id="subscriberRecommendBanner" class="hidden p-3 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-sky-900 dark:text-sky-100 text-xs flex items-start gap-2.5">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-sky-500 shrink-0 mt-0.5"></i>
+                        <div class="flex-1 min-w-0 space-y-2">
+                            <span id="subscriberRecommendText" class="block"></span>
+                            <div id="subscriberRecommendActions" class="flex flex-wrap items-center gap-2"></div>
+                        </div>
+                        <button type="button" id="btnDismissSubscriberRec" title="Dispensar recomendação" aria-label="Dispensar recomendação"
+                                class="text-sky-600/70 hover:text-sky-900 dark:text-sky-300/70 dark:hover:text-sky-100 p-0.5 rounded transition shrink-0">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
 
                     <!-- Inline Validation Error Banner -->
                     <div id="formErrorBanner" class="hidden p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2.5">
@@ -1055,9 +1091,11 @@
                 { id: 'publicSubnet', tag: 'public', deferred: true },
                 { id: 'startPort', tag: 'port', deferred: true },
                 { id: 'hwEndPort', tag: 'port', deferred: true },
+                { id: 'subscriberCount', tag: 'subscribers', deferred: true },
                 { id: 'ratioSelect', tag: 'ratio', deferred: false },
                 { id: 'linuxRatioSelect', tag: 'ratio', deferred: false },
-                { id: 'hwPortSize', tag: 'ratio', deferred: false }
+                { id: 'hwPortSize', tag: 'ratio', deferred: false },
+                { id: 'a10TargetRatio', tag: 'ratio', deferred: false }
             ];
 
             trackedFields.forEach(({ id, tag, deferred }) => {
@@ -1069,6 +1107,7 @@
                     syncDisabledFields();
                     validateInsideCompatibilityLive();
                     updateLiveSummary();
+                    updateSubscriberRecommendation();
                 });
                 if (deferred) {
                     el.addEventListener('blur', () => {
@@ -1076,6 +1115,7 @@
                         syncDisabledFields();
                         validateInsideCompatibilityLive();
                         updateLiveSummary();
+                        updateSubscriberRecommendation();
                     });
                     el.addEventListener('keydown', (e) => {
                         if (e.key === 'Enter') {
@@ -1084,10 +1124,14 @@
                             syncDisabledFields();
                             validateInsideCompatibilityLive();
                             updateLiveSummary();
+                            updateSubscriberRecommendation();
                         }
                     });
                 }
             });
+
+            const dismissRecBtn = document.getElementById('btnDismissSubscriberRec');
+            if (dismissRecBtn) dismissRecBtn.addEventListener('click', hideSubscriberRecommendation);
 
             document.getElementById('cgnatForm').addEventListener('change', (e) => {
                 const targetId = e.target && e.target.id;
@@ -1095,6 +1139,7 @@
                 syncDisabledFields();
                 validateInsideCompatibilityLive();
                 updateLiveSummary();
+                updateSubscriberRecommendation();
             });
 
             validateInsideCompatibilityLive();
@@ -1174,6 +1219,7 @@
             updateVendorBadge();
             validateInsideCompatibilityLive();
             updateLiveSummary();
+            updateSubscriberRecommendation();
         }
 
         function updateVendorBadge() {
@@ -2760,6 +2806,8 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('hwSrcZone').value = 'trust';
             document.getElementById('hwDstZone').value = 'untrust';
             document.getElementById('startPort').value = '1024';
+            document.getElementById('subscriberCount').value = '';
+            document.getElementById('a10TargetRatio').value = '32';
             setSegmented('rosVersionSelect', 'v7');
             setSegmented('cgnatInterfaceOption', 'n');
             document.getElementById('cgnatInterfaceName').value = '';
@@ -2781,6 +2829,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             syncDisabledFields();
             updateVendorBadge();
             lastEditedField = null;
+            hideSubscriberRecommendation();
             clearInlineError();
             updateLiveSummary();
             document.getElementById('statsCard').classList.add('hidden');
@@ -3072,7 +3121,180 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             syncDisabledFields();
             validateInsideCompatibilityLive();
             updateLiveSummary();
+            updateSubscriberRecommendation();
             if (toastMsg) showToast(toastMsg, 'check-circle', 'text-emerald-400');
+        }
+
+        function hideSubscriberRecommendation() {
+            const banner = document.getElementById('subscriberRecommendBanner');
+            const actionsEl = document.getElementById('subscriberRecommendActions');
+            if (banner) banner.classList.add('hidden');
+            if (actionsEl) actionsEl.innerHTML = '';
+        }
+
+        function updateSubscriberRecommendation() {
+            const subInput = document.getElementById('subscriberCount');
+            const banner = document.getElementById('subscriberRecommendBanner');
+            const textEl = document.getElementById('subscriberRecommendText');
+            const actionsEl = document.getElementById('subscriberRecommendActions');
+            if (!subInput || !banner || !textEl || !actionsEl) return;
+
+            const rawSub = subInput.value.trim();
+            if (!rawSub) {
+                hideSubscriberRecommendation();
+                return;
+            }
+            const subscribers = parseInt(rawSub, 10);
+            if (!Number.isFinite(subscribers) || subscribers < 1) {
+                hideSubscriberRecommendation();
+                return;
+            }
+
+            const rawPriv = document.getElementById('privateSubnet').value.trim();
+            const rawPub = document.getElementById('publicSubnet').value.trim();
+            const basePrivIp = extractBaseIp(rawPriv, '100.64.0.0');
+            const basePubIp = extractBaseIp(rawPub, '203.0.113.0');
+            const privPool = rawPriv ? parseIpPoolInput(rawPriv) : null;
+            const singleStart = isSingleStartIpInput(rawPriv, privPool);
+
+            actionsEl.innerHTML = '';
+            const addBtn = (label, primary, onClick) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = label;
+                btn.className = primary
+                    ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-sky-600 hover:bg-sky-700 text-white transition cursor-pointer'
+                    : 'px-2.5 py-1 rounded-md text-[11px] font-semibold border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition cursor-pointer';
+                btn.addEventListener('click', onClick);
+                actionsEl.appendChild(btn);
+            };
+
+            if (currentPlatform === 'mikrotik' || currentPlatform === 'linux') {
+                const isLinux = currentPlatform === 'linux';
+                const ratio = parseInt(document.getElementById(isLinux ? 'linuxRatioSelect' : 'ratioSelect').value, 10) || 32;
+                const minPub = Math.ceil(subscribers / ratio);
+                const pubCount = nextPowerOfTwo(Math.max(1, minPub));
+                const privCount = pubCount * ratio;
+                const pubCidr = formatAlignedCidr(basePubIp, pubCount);
+                const slack = privCount - subscribers;
+
+                if (singleStart) {
+                    let targetPriv = basePrivIp;
+                    if (isLinux && pubCount > 1) {
+                        const alignedInt = (ipToInt(basePrivIp) & ~(pubCount - 1)) >>> 0;
+                        targetPriv = intToIp(alignedInt);
+                    }
+                    const privNote = targetPriv !== basePrivIp
+                        ? `Privado alinhado ${targetPriv} (IP inicial)`
+                        : `Privado mantido ${targetPriv} (IP inicial)`;
+                    textEl.textContent = `Recomendado para ${subscribers.toLocaleString('pt-BR')} assinantes (1:${ratio}): ${privNote} + Público ${pubCidr} — comporta até ${privCount.toLocaleString('pt-BR')} (+${slack.toLocaleString('pt-BR')} de folga).`;
+                    addBtn(`Aplicar (${pubCidr})`, true, () => {
+                        const updates = [{ id: 'publicSubnet', value: pubCidr }];
+                        if (targetPriv !== basePrivIp) updates.push({ id: 'privateSubnet', value: targetPriv });
+                        applySuggestedFix(updates, `Recomendação aplicada: Público ${pubCidr}.`);
+                        hideSubscriberRecommendation();
+                    });
+                } else {
+                    const privCidr = formatAlignedCidr(basePrivIp, privCount);
+                    textEl.textContent = `Recomendado para ${subscribers.toLocaleString('pt-BR')} assinantes (1:${ratio}): Privado ${privCidr} + Público ${pubCidr} — comporta até ${privCount.toLocaleString('pt-BR')} (+${slack.toLocaleString('pt-BR')} de folga).`;
+                    addBtn('Aplicar', true, () => {
+                        applySuggestedFix(
+                            [
+                                { id: 'privateSubnet', value: privCidr },
+                                { id: 'publicSubnet', value: pubCidr }
+                            ],
+                            `Recomendação aplicada: ${privCidr} + ${pubCidr}.`
+                        );
+                        hideSubscriberRecommendation();
+                    });
+                }
+                banner.classList.remove('hidden');
+                return;
+            }
+
+            if (currentPlatform === 'huawei') {
+                const startPort = parseInt(document.getElementById('startPort').value, 10) || 1024;
+                const endPort = parseInt(document.getElementById('hwEndPort').value, 10) || 65535;
+                const portSize = parseInt(document.getElementById('hwPortSize').value, 10) || 512;
+                const usable = endPort >= startPort ? (endPort - startPort + 1) : 0;
+                const blocksPerIp = Math.floor(usable / portSize);
+                if (blocksPerIp < 1) {
+                    hideSubscriberRecommendation();
+                    return;
+                }
+                const minPub = Math.ceil(subscribers / blocksPerIp);
+                const pubCount = nextPowerOfTwo(Math.max(1, minPub));
+                const maxCapacity = pubCount * blocksPerIp;
+                const pubCidr = formatAlignedCidr(basePubIp, pubCount);
+                const privPow2 = nextPowerOfTwo(subscribers);
+                const privCidr = formatAlignedCidr(basePrivIp, privPow2);
+
+                if (privPow2 <= maxCapacity) {
+                    const slack = maxCapacity - subscribers;
+                    textEl.textContent = `Recomendado para ${subscribers.toLocaleString('pt-BR')} assinantes (Huawei ${portSize}p · ${blocksPerIp}/IP): Privado ${privCidr} + Público ${pubCidr} — comporta até ${maxCapacity.toLocaleString('pt-BR')} (+${slack.toLocaleString('pt-BR')} de folga).`;
+                    addBtn('Aplicar', true, () => {
+                        applySuggestedFix(
+                            [
+                                { id: 'privateSubnet', value: privCidr },
+                                { id: 'publicSubnet', value: pubCidr }
+                            ],
+                            `Recomendação aplicada: ${privCidr} + ${pubCidr}.`
+                        );
+                        hideSubscriberRecommendation();
+                    });
+                } else {
+                    const endPrivIp = intToIp((ipToInt(basePrivIp) + subscribers - 1) >>> 0);
+                    const exactRange = `${basePrivIp}-${endPrivIp}`;
+                    const largerPubCount = nextPowerOfTwo(Math.ceil(privPow2 / blocksPerIp));
+                    const largerPubCidr = formatAlignedCidr(basePubIp, largerPubCount);
+                    textEl.textContent = `Para ${subscribers.toLocaleString('pt-BR')} assinantes (${portSize}p · ${blocksPerIp}/IP): ${privCidr} (${privPow2.toLocaleString('pt-BR')}) excede o máximo de ${pubCidr} (${maxCapacity.toLocaleString('pt-BR')}). Escolha range exato para economizar IPv4 ou expanda o bloco público.`;
+                    addBtn(`Aplicar range exato (${exactRange} + ${pubCidr})`, true, () => {
+                        applySuggestedFix(
+                            [
+                                { id: 'privateSubnet', value: exactRange },
+                                { id: 'publicSubnet', value: pubCidr }
+                            ],
+                            `Recomendação aplicada: ${exactRange} + ${pubCidr}.`
+                        );
+                        hideSubscriberRecommendation();
+                    });
+                    addBtn(`Aplicar CIDR (${privCidr} + ${largerPubCidr})`, false, () => {
+                        applySuggestedFix(
+                            [
+                                { id: 'privateSubnet', value: privCidr },
+                                { id: 'publicSubnet', value: largerPubCidr }
+                            ],
+                            `Recomendação aplicada: ${privCidr} + ${largerPubCidr}.`
+                        );
+                        hideSubscriberRecommendation();
+                    });
+                }
+                banner.classList.remove('hidden');
+                return;
+            }
+
+            if (currentPlatform === 'a10') {
+                const targetRatio = parseInt(document.getElementById('a10TargetRatio').value, 10) || 32;
+                const minPub = Math.ceil(subscribers / targetRatio);
+                const pubCount = nextPowerOfTwo(Math.max(1, minPub));
+                const privCount = pubCount * targetRatio;
+                const pubCidr = formatAlignedCidr(basePubIp, pubCount);
+                const privCidr = formatAlignedCidr(basePrivIp, privCount);
+                const slack = privCount - subscribers;
+
+                textEl.textContent = `Recomendado para ${subscribers.toLocaleString('pt-BR')} assinantes (meta A10 1:${targetRatio}): Privado ${privCidr} + Público ${pubCidr} — comporta até ${privCount.toLocaleString('pt-BR')} (+${slack.toLocaleString('pt-BR')} de folga).`;
+                addBtn('Aplicar', true, () => {
+                    applySuggestedFix(
+                        [
+                            { id: 'privateSubnet', value: privCidr },
+                            { id: 'publicSubnet', value: pubCidr }
+                        ],
+                        `Recomendação aplicada: ${privCidr} + ${pubCidr}.`
+                    );
+                    hideSubscriberRecommendation();
+                });
+                banner.classList.remove('hidden');
+            }
         }
 
         function setPrivateInputInvalid(isInvalid) {
