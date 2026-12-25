@@ -4,26 +4,30 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
-## [v5.0.0] - 2026-12-24 (`9c2b0cb`)
+## [v2.3.0] - 2026-12-24 (`9c2b0cb`)
 
 ### Alterado
 - Padronizados os rótulos dos botões de fabricante (`MikroTik`, `A10`, `Huawei`, `Linux`).
 - Substituídos os indicadores circulares dos botões de fabricante por ícones SVG inline em `index.html` (100% offline, sem arquivos externos).
 - Incorporados os logos vetoriais oficiais do Simple Icons para **MikroTik**, **Huawei** e **Linux**, além de monograma geométrico inline para **A10**.
 
-## [v4.0.0] - 2026-12-24 (`6b3fc1d`)
+## [v2.2.0] - 2026-12-24 (`6b3fc1d`)
+
+### Adicionado
+- **Linux (`nftables`)**: gerador de regras SNAT determinísticas e controles de interface.
+
+## [v2.1.0] - 2026-12-24 (`6214ca7`)
 
 ### Adicionado
 - **Huawei Static Mapping** com seletor de fabricante, tema de destaque vermelho (`[data-vendor="huawei"]`), cálculo determinístico e geradores CLI separados para:
   - **VSUP** (`nat static-mapping` + `nat instance` + MQC).
   - **USG6000F** (`inside-ipv4-pool` + `port-block-size ... ip-first` + `nat-policy`).
-- **Linux (`nftables`)**: gerador de regras SNAT determinísticas e controles de interface.
 - Guia técnico colapsável sobre CGNAT, Marco Civil da Internet e referência educacional de EIN (RFC 5780), filtrado dinamicamente pelo fabricante selecionado.
 
 ### Alterado
 - Rodapé tornado agnóstico a fabricante para acomodar expansão multi-vendor.
 
-## [v3.0.0] - 2026-12-24 (`a4df750`)
+## [v2.0.0] - 2026-12-24 (`a4df750`)
 
 ### Adicionado
 - Exportação de **Consulta HTML 100% offline** (CSP-segura) com busca por IP/porta e URL de origem no rodapé.
@@ -46,7 +50,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Controles principais do RouterOS promovidos para a barra visível com segmented buttons.
 - Removidas referências internas/terceiros de comentários e revertido experimento de Full-Cone/EIN com sintaxe inválida no RouterOS v7 (mantido apenas como nota educacional).
 
-## [v2.0.0] - 2026-11-12 (`523fd24`)
+## [v1.1.0] - 2026-11-12 (`523fd24`)
 
 ### Adicionado
 - Geradores de script para **MikroTik** e **A10 ACOS** com seletor de plataforma.
