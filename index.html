@@ -1105,41 +1105,44 @@
                 el.addEventListener('change', () => {
                     lastEditedField = tag;
                     syncDisabledFields();
+                    updateSubscriberRecommendation();
                     validateInsideCompatibilityLive();
                     updateLiveSummary();
-                    updateSubscriberRecommendation();
                 });
                 if (deferred) {
                     el.addEventListener('blur', () => {
                         lastEditedField = tag;
                         syncDisabledFields();
+                        updateSubscriberRecommendation();
                         validateInsideCompatibilityLive();
                         updateLiveSummary();
-                        updateSubscriberRecommendation();
                     });
                     el.addEventListener('keydown', (e) => {
                         if (e.key === 'Enter') {
                             e.preventDefault();
                             lastEditedField = tag;
                             syncDisabledFields();
+                            updateSubscriberRecommendation();
                             validateInsideCompatibilityLive();
                             updateLiveSummary();
-                            updateSubscriberRecommendation();
                         }
                     });
                 }
             });
 
             const dismissRecBtn = document.getElementById('btnDismissSubscriberRec');
-            if (dismissRecBtn) dismissRecBtn.addEventListener('click', hideSubscriberRecommendation);
+            if (dismissRecBtn) dismissRecBtn.addEventListener('click', () => {
+                hideSubscriberRecommendation();
+                validateInsideCompatibilityLive();
+            });
 
             document.getElementById('cgnatForm').addEventListener('change', (e) => {
                 const targetId = e.target && e.target.id;
                 if (trackedFields.some(f => f.id === targetId)) return;
                 syncDisabledFields();
+                updateSubscriberRecommendation();
                 validateInsideCompatibilityLive();
                 updateLiveSummary();
-                updateSubscriberRecommendation();
             });
 
             validateInsideCompatibilityLive();
@@ -1217,9 +1220,9 @@
                 document.getElementById('scriptExtLabel').textContent = '.nft';
             }
             updateVendorBadge();
+            updateSubscriberRecommendation();
             validateInsideCompatibilityLive();
             updateLiveSummary();
-            updateSubscriberRecommendation();
         }
 
         function updateVendorBadge() {
@@ -3113,15 +3116,29 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             return `${intToIp(networkInt)}/${maskBits}`;
         }
 
+        function isSubscriberRecommendationActive() {
+            const subInput = document.getElementById('subscriberCount');
+            const banner = document.getElementById('subscriberRecommendBanner');
+            const rawSub = subInput ? subInput.value.trim() : '';
+            const subscribers = parseInt(rawSub, 10);
+            return Boolean(
+                rawSub &&
+                Number.isFinite(subscribers) &&
+                subscribers >= 1 &&
+                banner &&
+                !banner.classList.contains('hidden')
+            );
+        }
+
         function applySuggestedFix(updates, toastMsg) {
             updates.forEach(({ id, value }) => {
                 const el = document.getElementById(id);
                 if (el) el.value = String(value);
             });
             syncDisabledFields();
+            updateSubscriberRecommendation();
             validateInsideCompatibilityLive();
             updateLiveSummary();
-            updateSubscriberRecommendation();
             if (toastMsg) showToast(toastMsg, 'check-circle', 'text-emerald-400');
         }
 
@@ -3184,6 +3201,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                         const alignedInt = (ipToInt(basePrivIp) & ~(pubCount - 1)) >>> 0;
                         targetPriv = intToIp(alignedInt);
                     }
+                    if (rawPub === pubCidr && rawPriv === targetPriv) {
+                        hideSubscriberRecommendation();
+                        return;
+                    }
                     const privNote = targetPriv !== basePrivIp
                         ? `Privado alinhado ${targetPriv} (IP inicial)`
                         : `Privado mantido ${targetPriv} (IP inicial)`;
@@ -3196,6 +3217,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                     });
                 } else {
                     const privCidr = formatAlignedCidr(basePrivIp, privCount);
+                    if (rawPriv === privCidr && rawPub === pubCidr) {
+                        hideSubscriberRecommendation();
+                        return;
+                    }
                     textEl.textContent = `Recomendado para ${subscribers.toLocaleString('pt-BR')} assinantes (1:${ratio}): Privado ${privCidr} + Público ${pubCidr} — comporta até ${privCount.toLocaleString('pt-BR')} (+${slack.toLocaleString('pt-BR')} de folga).`;
                     addBtn('Aplicar', true, () => {
                         applySuggestedFix(
@@ -3230,6 +3255,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 const privCidr = formatAlignedCidr(basePrivIp, privPow2);
 
                 if (privPow2 <= maxCapacity) {
+                    if (rawPriv === privCidr && rawPub === pubCidr) {
+                        hideSubscriberRecommendation();
+                        return;
+                    }
                     const slack = maxCapacity - subscribers;
                     textEl.textContent = `Recomendado para ${subscribers.toLocaleString('pt-BR')} assinantes (Huawei ${portSize}p · ${blocksPerIp}/IP): Privado ${privCidr} + Público ${pubCidr} — comporta até ${maxCapacity.toLocaleString('pt-BR')} (+${slack.toLocaleString('pt-BR')} de folga).`;
                     addBtn('Aplicar', true, () => {
@@ -3247,6 +3276,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                     const exactRange = `${basePrivIp}-${endPrivIp}`;
                     const largerPubCount = nextPowerOfTwo(Math.ceil(privPow2 / blocksPerIp));
                     const largerPubCidr = formatAlignedCidr(basePubIp, largerPubCount);
+                    if ((rawPriv === exactRange && rawPub === pubCidr) || (rawPriv === privCidr && rawPub === largerPubCidr)) {
+                        hideSubscriberRecommendation();
+                        return;
+                    }
                     textEl.textContent = `Para ${subscribers.toLocaleString('pt-BR')} assinantes (${portSize}p · ${blocksPerIp}/IP): ${privCidr} (${privPow2.toLocaleString('pt-BR')}) excede o máximo de ${pubCidr} (${maxCapacity.toLocaleString('pt-BR')}). Escolha range exato para economizar IPv4 ou expanda o bloco público.`;
                     addBtn(`Aplicar range exato (${exactRange} + ${pubCidr})`, true, () => {
                         applySuggestedFix(
@@ -3280,6 +3313,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 const privCount = pubCount * targetRatio;
                 const pubCidr = formatAlignedCidr(basePubIp, pubCount);
                 const privCidr = formatAlignedCidr(basePrivIp, privCount);
+                if (rawPriv === privCidr && rawPub === pubCidr) {
+                    hideSubscriberRecommendation();
+                    return;
+                }
                 const slack = privCount - subscribers;
 
                 textEl.textContent = `Recomendado para ${subscribers.toLocaleString('pt-BR')} assinantes (meta A10 1:${targetRatio}): Privado ${privCidr} + Público ${pubCidr} — comporta até ${privCount.toLocaleString('pt-BR')} (+${slack.toLocaleString('pt-BR')} de folga).`;
@@ -3397,6 +3434,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 }
 
                 if (privatePool.total !== maxPrivatesSupported) {
+                    if (isSubscriberRecommendationActive() && (lastEditedField === 'subscribers' || lastEditedField === 'ratio')) {
+                        clearInlineError();
+                        return;
+                    }
                     const suggestedPubCount = nextPowerOfTwo(Math.max(1, Math.ceil(privatePool.total / ratio)));
                     const suggestedPubCidr = formatAlignedCidr(basePubIp, suggestedPubCount);
                     const exactPubFits = isPowerOfTwo(privatePool.total / ratio) && (privatePool.total / ratio) >= 1;
@@ -3483,6 +3524,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 }
                 const maxCapacity = publicPool.total * blocksPerIp;
                 if (privatePool.total > maxCapacity) {
+                    if (isSubscriberRecommendationActive() && (lastEditedField === 'subscribers' || lastEditedField === 'ratio')) {
+                        clearInlineError();
+                        return;
+                    }
                     const suggestedPubCount = nextPowerOfTwo(Math.ceil(privatePool.total / blocksPerIp));
                     const suggestedPubCidr = formatAlignedCidr(basePubIp, suggestedPubCount);
                     const privPow2 = nextPowerOfTwo(privatePool.total);
