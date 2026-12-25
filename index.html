@@ -62,6 +62,20 @@
             --accent-border: rgba(52, 211, 153, 0.35);
             --accent-text: #34d399;
         }
+        [data-vendor="huawei"] {
+            --accent: #dc2626;
+            --accent-hover: #b91c1c;
+            --accent-soft: rgba(220, 38, 38, 0.12);
+            --accent-border: rgba(220, 38, 38, 0.35);
+            --accent-text: #b91c1c;
+        }
+        html.dark [data-vendor="huawei"] {
+            --accent: #f87171;
+            --accent-hover: #ef4444;
+            --accent-soft: rgba(248, 113, 113, 0.14);
+            --accent-border: rgba(248, 113, 113, 0.38);
+            --accent-text: #f87171;
+        }
 
         .vendor-btn-primary {
             background-color: var(--accent);
@@ -173,6 +187,11 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-500 opacity-50"></span>
                         <span>A10 ACOS</span>
                     </button>
+                    <button type="button" id="vendorBtnHuawei" role="tab" aria-selected="false" onclick="setPlatform('huawei')"
+                            class="px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">
+                        <span class="w-2 h-2 rounded-full bg-red-500 opacity-50"></span>
+                        <span>Huawei</span>
+                    </button>
                 </div>
 
                 <!-- Theme Toggle -->
@@ -268,6 +287,21 @@
                             <button type="button" class="seg-btn font-mono" role="radio" aria-checked="false" data-value="use-least-nat-ips" onclick="setSegmented('a10Method', 'use-least-nat-ips')">use-least-nat-ips</button>
                         </div>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Ratio calculado automaticamente pelos pools.</p>
+                    </div>
+
+                    <!-- Huawei Port Block Size -->
+                    <div class="hw-field hidden">
+                        <label for="hwPortSize" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Tamanho do Bloco de Portas
+                        </label>
+                        <select id="hwPortSize" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm vendor-ring transition">
+                            <option value="256">256 portas/usuário</option>
+                            <option value="512" selected>512 portas/usuário (Padrão)</option>
+                            <option value="1024">1.024 portas/usuário</option>
+                            <option value="2048">2.048 portas/usuário</option>
+                            <option value="4096">4.096 portas/usuário</option>
+                        </select>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1"><code>port-size</code> (VSUP) / <code>port-block-size</code> (USG).</p>
                     </div>
 
                     <!-- Start Port -->
@@ -477,6 +511,71 @@
                             </label>
                             <input type="text" id="a10NatListName" value="Public_Pool01"
                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                        </div>
+
+                        <!-- Huawei Platform Selector -->
+                        <div class="hw-field hidden">
+                            <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Plataforma Huawei</span>
+                            <input type="hidden" id="hwPlatform" value="vsup">
+                            <div class="seg-group" role="radiogroup" aria-label="Plataforma Huawei" data-seg-for="hwPlatform">
+                                <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="vsup" onclick="setSegmented('hwPlatform', 'vsup')">VSUP (VRP)</button>
+                                <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="usg" onclick="setSegmented('hwPlatform', 'usg')">USG6000F</button>
+                            </div>
+                        </div>
+
+                        <!-- Huawei End Port -->
+                        <div class="hw-field hidden">
+                            <label for="hwEndPort" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Porta Final (Huawei)
+                            </label>
+                            <input type="number" id="hwEndPort" value="65535" min="1024" max="65535"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                        </div>
+
+                        <!-- Huawei Mapping ID -->
+                        <div class="hw-field hidden">
+                            <label for="hwMappingId" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                ID Static Mapping
+                            </label>
+                            <input type="number" id="hwMappingId" value="1" min="1" max="65535"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                        </div>
+
+                        <!-- Huawei Pool IDs -->
+                        <div class="hw-field hidden">
+                            <label for="hwInsidePoolId" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                IDs Inside / Global Pool
+                            </label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <input type="number" id="hwInsidePoolId" value="1" min="1" max="65535" title="Inside Pool ID"
+                                       class="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                                <input type="number" id="hwGlobalPoolId" value="1" min="1" max="65535" title="Global Pool ID"
+                                       class="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                            </div>
+                        </div>
+
+                        <!-- Huawei Instance / Zones -->
+                        <div class="hw-field hidden">
+                            <label for="hwInstanceName" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Instância VSUP / Zonas USG
+                            </label>
+                            <input type="text" id="hwInstanceName" value="CGN-STATIC" placeholder="CGN-STATIC"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                        </div>
+
+                        <!-- Huawei VSUP Slot / USG Zones -->
+                        <div class="hw-field hidden">
+                            <label for="hwSlot" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Slot VSUP / Zonas (trust / untrust)
+                            </label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <input type="text" id="hwSlot" value="9" title="Slot VSUP"
+                                       class="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                                <input type="text" id="hwSrcZone" value="trust" title="Zona origem (USG)"
+                                       class="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                                <input type="text" id="hwDstZone" value="untrust" title="Zona destino (USG)"
+                                       class="w-full px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs vendor-ring">
+                            </div>
                         </div>
                     </div>
                 </details>
@@ -882,32 +981,40 @@
 
             const btnMtk = document.getElementById('vendorBtnMikrotik');
             const btnA10 = document.getElementById('vendorBtnA10');
+            const btnHw = document.getElementById('vendorBtnHuawei');
             const mtkFields = document.querySelectorAll('.mtk-field');
             const a10Fields = document.querySelectorAll('.a10-field');
+            const hwFields = document.querySelectorAll('.hw-field');
+
+            const idleBtn = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+            btnMtk.setAttribute('aria-selected', platform === 'mikrotik' ? 'true' : 'false');
+            btnA10.setAttribute('aria-selected', platform === 'a10' ? 'true' : 'false');
+            btnHw.setAttribute('aria-selected', platform === 'huawei' ? 'true' : 'false');
+            btnMtk.className = platform === 'mikrotik'
+                ? 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-sm'
+                : idleBtn;
+            btnA10.className = platform === 'a10'
+                ? 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                : idleBtn;
+            btnHw.className = platform === 'huawei'
+                ? 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-red-700 dark:text-red-400 shadow-sm'
+                : idleBtn;
+            btnMtk.querySelector('span').className = platform === 'mikrotik' ? 'w-2 h-2 rounded-full bg-sky-500' : 'w-2 h-2 rounded-full bg-sky-500 opacity-50';
+            btnA10.querySelector('span').className = platform === 'a10' ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-emerald-500 opacity-50';
+            btnHw.querySelector('span').className = platform === 'huawei' ? 'w-2 h-2 rounded-full bg-red-500' : 'w-2 h-2 rounded-full bg-red-500 opacity-50';
+
+            mtkFields.forEach(el => el.classList.toggle('hidden', platform !== 'mikrotik'));
+            a10Fields.forEach(el => el.classList.toggle('hidden', platform !== 'a10'));
+            hwFields.forEach(el => el.classList.toggle('hidden', platform !== 'huawei'));
 
             if (platform === 'mikrotik') {
-                btnMtk.setAttribute('aria-selected', 'true');
-                btnA10.setAttribute('aria-selected', 'false');
-                btnMtk.className = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-sky-700 dark:text-sky-400 shadow-sm';
-                btnA10.className = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
-                btnMtk.querySelector('span').className = 'w-2 h-2 rounded-full bg-sky-500';
-                btnA10.querySelector('span').className = 'w-2 h-2 rounded-full bg-emerald-500 opacity-50';
-
-                mtkFields.forEach(el => el.classList.remove('hidden'));
-                a10Fields.forEach(el => el.classList.add('hidden'));
                 document.getElementById('advVendorLabel').textContent = 'MikroTik RouterOS';
                 document.getElementById('scriptExtLabel').textContent = '.rsc';
-            } else {
-                btnA10.setAttribute('aria-selected', 'true');
-                btnMtk.setAttribute('aria-selected', 'false');
-                btnA10.className = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 bg-white dark:bg-slate-950 text-emerald-700 dark:text-emerald-400 shadow-sm';
-                btnMtk.className = 'px-3 py-1.5 rounded-md transition flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
-                btnA10.querySelector('span').className = 'w-2 h-2 rounded-full bg-emerald-500';
-                btnMtk.querySelector('span').className = 'w-2 h-2 rounded-full bg-sky-500 opacity-50';
-
-                mtkFields.forEach(el => el.classList.add('hidden'));
-                a10Fields.forEach(el => el.classList.remove('hidden'));
+            } else if (platform === 'a10') {
                 document.getElementById('advVendorLabel').textContent = 'A10 Networks ACOS';
+                document.getElementById('scriptExtLabel').textContent = '.txt';
+            } else {
+                document.getElementById('advVendorLabel').textContent = 'Huawei VSUP / USG';
                 document.getElementById('scriptExtLabel').textContent = '.txt';
             }
             updateVendorBadge();
@@ -922,9 +1029,14 @@
                 badge.textContent = m === 'netmap'
                     ? 'MikroTik RouterOS · Netmap Intercalado'
                     : 'MikroTik RouterOS · Sequencial (Legado)';
-            } else {
+            } else if (currentPlatform === 'a10') {
                 const m = document.getElementById('a10Method').value;
                 badge.textContent = `A10 ACOS · ${m}`;
+            } else {
+                const hp = document.getElementById('hwPlatform').value;
+                badge.textContent = hp === 'usg'
+                    ? 'Huawei USG6000F · Static Mapping'
+                    : 'Huawei VSUP (VRP) · Static Mapping';
             }
         }
 
@@ -938,7 +1050,7 @@
                     btn.setAttribute('aria-checked', btn.dataset.value === value ? 'true' : 'false');
                 });
             }
-            if (fieldId === 'mtkMethod' || fieldId === 'a10Method') updateVendorBadge();
+            if (fieldId === 'mtkMethod' || fieldId === 'a10Method' || fieldId === 'hwPlatform') updateVendorBadge();
             if (fieldId === 'ignoreOption') {
                 const ignDataEl = document.getElementById('ignoreData');
                 if (ignDataEl) {
