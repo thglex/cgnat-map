@@ -499,9 +499,9 @@
                                 <input type="hidden" id="mtkMethod" value="netmap">
                                 <input type="hidden" id="mtkRuleMode" value="netmap">
                                 <div class="seg-group mb-1.5" role="radiogroup" aria-label="Modo de Mapeamento MikroTik" data-seg-for="mtkMappingMode">
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap-grouped" onclick="setSegmented('mtkMappingMode', 'netmap-grouped')">Netmap Agrupado</button>
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="netmap-srcnat" onclick="setSegmented('mtkMappingMode', 'netmap-srcnat')">Intercalado (src-nat)</button>
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="sequential-srcnat" onclick="setSegmented('mtkMappingMode', 'sequential-srcnat')">Sequencial (src-nat)</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="netmap-grouped" title="Intercalado com sub-chains action=netmap (padrão)" onclick="setSegmented('mtkMappingMode', 'netmap-grouped')">Netmap</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="netmap-srcnat" title="Intercalado com regras individuais action=src-nat" onclick="setSegmented('mtkMappingMode', 'netmap-srcnat')">Intercalado</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="sequential-srcnat" title="Sequencial por IP público com action=src-nat (legado)" onclick="setSegmented('mtkMappingMode', 'sequential-srcnat')">Sequencial</button>
                                 </div>
                                 <p class="text-[11px] text-slate-500 dark:text-slate-400">Sub-chains <code>action=netmap</code> reduzem regras e carga de CPU.</p>
                             </div>
