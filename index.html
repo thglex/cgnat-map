@@ -865,6 +865,19 @@
                         <li><strong>Verificação no equipamento:</strong> <code>show cgnv6 fixed-nat inside-user &lt;IP_PRIVADO&gt;</code> e <code>show cgnv6 fixed-nat nat-address &lt;IP_PUBLICO&gt;</code>.</li>
                     </ul>
                 </div>
+
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2 hw-field hidden md:col-span-2">
+                    <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5 vendor-accent-text"></i>
+                        3. Boas Práticas — Huawei Static Mapping (VSUP &amp; USG6000F)
+                    </h3>
+                    <ul class="list-disc pl-4 space-y-1 text-[11px]">
+                        <li><strong>Plataformas distintas:</strong> comandos de <strong>VSUP (VRP)</strong> e <strong>USG6000F (V600R)</strong> não são intercambiáveis (<code>inside-pool</code>/<code>port-size</code>/MQC vs <code>inside-ipv4-pool</code>/<code>port-block-size</code>/<code>nat-policy</code>).</li>
+                        <li><strong>Dimensionamento:</strong> <code>blocos/IP = floor((porta_final - porta_inicial + 1) / bloco)</code>; mantenha capacidade maior ou igual ao pool interno.</li>
+                        <li><strong>Roteamento &amp; segurança:</strong> no USG, <code>route enable</code> não substitui a rota do pool no upstream; mantenha <code>security-policy</code> separada da <code>nat-policy</code>.</li>
+                        <li><strong>Validação:</strong> VSUP usa <code>display nat instance</code> e <code>display traffic-policy applied-record</code>; USG usa <code>display nat static-mapping &lt;id&gt;</code>.</li>
+                    </ul>
+                </div>
             </div>
         </details>
     </main>
