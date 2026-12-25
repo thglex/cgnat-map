@@ -416,8 +416,11 @@
 
                     <!-- Inline Validation Error Banner -->
                     <div id="formErrorBanner" class="hidden p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2.5">
-                        <i data-lucide="x-circle" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5"></i>
-                        <span id="formErrorText"></span>
+                        <i id="formErrorIcon" data-lucide="x-circle" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5"></i>
+                        <div class="flex-1 min-w-0 space-y-2">
+                            <span id="formErrorText" class="block"></span>
+                            <div id="formErrorActions" class="hidden flex flex-wrap gap-2"></div>
+                        </div>
                     </div>
 
                     <!-- Action Bar -->
@@ -1016,6 +1019,7 @@
         let currentSort = { column: 'id', direction: 'asc' };
         let columnFilters = { publicIp: null, portRange: null, privateIp: null };
         let toastTimer = null;
+        let lastEditedField = null;
 
         document.addEventListener('DOMContentLoaded', () => {
             syncThemeIcon();
@@ -1046,22 +1050,53 @@
             setPlatform('mikrotik');
             syncDisabledFields();
 
-            ['privateSubnet', 'publicSubnet'].forEach(id => {
-                document.getElementById(id).addEventListener('input', validateInsideCompatibilityLive);
+            const trackedFields = [
+                { id: 'privateSubnet', tag: 'private', deferred: true },
+                { id: 'publicSubnet', tag: 'public', deferred: true },
+                { id: 'startPort', tag: 'port', deferred: true },
+                { id: 'hwEndPort', tag: 'port', deferred: true },
+                { id: 'ratioSelect', tag: 'ratio', deferred: false },
+                { id: 'linuxRatioSelect', tag: 'ratio', deferred: false },
+                { id: 'hwPortSize', tag: 'ratio', deferred: false }
+            ];
+
+            trackedFields.forEach(({ id, tag, deferred }) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('focus', () => { lastEditedField = tag; });
+                el.addEventListener('change', () => {
+                    lastEditedField = tag;
+                    syncDisabledFields();
+                    validateInsideCompatibilityLive();
+                    updateLiveSummary();
+                });
+                if (deferred) {
+                    el.addEventListener('blur', () => {
+                        lastEditedField = tag;
+                        syncDisabledFields();
+                        validateInsideCompatibilityLive();
+                        updateLiveSummary();
+                    });
+                    el.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            lastEditedField = tag;
+                            syncDisabledFields();
+                            validateInsideCompatibilityLive();
+                            updateLiveSummary();
+                        }
+                    });
+                }
             });
-            document.getElementById('ratioSelect').addEventListener('change', () => {
-                syncInsideCidrToRatio();
+
+            document.getElementById('cgnatForm').addEventListener('change', (e) => {
+                const targetId = e.target && e.target.id;
+                if (trackedFields.some(f => f.id === targetId)) return;
+                syncDisabledFields();
                 validateInsideCompatibilityLive();
                 updateLiveSummary();
             });
-            document.getElementById('cgnatForm').addEventListener('input', () => {
-                syncDisabledFields();
-                updateLiveSummary();
-            });
-            document.getElementById('cgnatForm').addEventListener('change', () => {
-                syncDisabledFields();
-                updateLiveSummary();
-            });
+
             validateInsideCompatibilityLive();
             updateLiveSummary();
         });
@@ -2745,6 +2780,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
 
             syncDisabledFields();
             updateVendorBadge();
+            lastEditedField = null;
             clearInlineError();
             updateLiveSummary();
             document.getElementById('statsCard').classList.add('hidden');
@@ -2987,27 +3023,56 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             lucide.createIcons();
         }
 
-        function syncInsideCidrToRatio() {
-            if (currentPlatform !== 'mikrotik') return;
-            const privInput = document.getElementById('privateSubnet');
-            const rawPriv = privInput.value.trim();
-            const rawPub = document.getElementById('publicSubnet').value.trim();
-            const ratio = parseInt(document.getElementById('ratioSelect').value, 10);
+        /* ---- Sizing & Alignment Helpers ---- */
+        const VALID_RATIOS = [4, 8, 16, 32, 64, 128, 256];
+        const VALID_HW_PORT_SIZES = [256, 512, 1024, 2048, 4096];
 
-            if (!rawPriv || !rawPub || rawPriv.includes(',') || rawPriv.includes('-') || /\s+to\s+/i.test(rawPriv) || !rawPriv.includes('/')) {
-                return;
-            }
-            const privParts = rawPriv.split('/');
-            if (privParts.length !== 2 || !isValidIp(privParts[0])) return;
+        function nextPowerOfTwo(n) {
+            if (!Number.isFinite(n) || n <= 1) return 1;
+            const p = Math.ceil(Math.log2(n));
+            if (p >= 31) return Math.pow(2, 31);
+            return Math.pow(2, p);
+        }
 
-            const publicPool = parseIpPoolInput(rawPub);
-            if (!publicPool) return;
+        function extractBaseIp(raw, fallback) {
+            const cleaned = (raw || '').trim();
+            if (!cleaned) return fallback;
+            const firstToken = cleaned.split(',')[0].trim();
+            const candidate = firstToken.split('/')[0].split('-')[0].split(/\s+to\s+/i)[0].trim();
+            return isValidIp(candidate) ? candidate : fallback;
+        }
 
-            const maxPrivatesSupported = publicPool.total * ratio;
-            if (!isPowerOfTwo(maxPrivatesSupported)) return;
+        function isSingleStartIpInput(raw, pool) {
+            const cleaned = (raw || '').trim();
+            return Boolean(
+                pool &&
+                pool.segments.length === 1 &&
+                !cleaned.includes(',') &&
+                !cleaned.includes('/') &&
+                !cleaned.includes('-') &&
+                !/\s+to\s+/i.test(cleaned) &&
+                isValidIp(cleaned)
+            );
+        }
 
-            const newMask = 32 - Math.log2(maxPrivatesSupported);
-            privInput.value = `${privParts[0].trim()}/${newMask}`;
+        function formatAlignedCidr(baseIp, count) {
+            const safeCount = Math.max(1, nextPowerOfTwo(Math.floor(count)));
+            const maskBits = Math.max(0, 32 - Math.log2(safeCount));
+            const mask = maskBits === 0 ? 0 : ((~0 << (32 - maskBits)) >>> 0);
+            const ipInt = isValidIp(baseIp) ? ipToInt(baseIp) : ipToInt('203.0.113.0');
+            const networkInt = (ipInt & mask) >>> 0;
+            return `${intToIp(networkInt)}/${maskBits}`;
+        }
+
+        function applySuggestedFix(updates, toastMsg) {
+            updates.forEach(({ id, value }) => {
+                const el = document.getElementById(id);
+                if (el) el.value = String(value);
+            });
+            syncDisabledFields();
+            validateInsideCompatibilityLive();
+            updateLiveSummary();
+            if (toastMsg) showToast(toastMsg, 'check-circle', 'text-emerald-400');
         }
 
         function setPrivateInputInvalid(isInvalid) {
@@ -3020,13 +3085,9 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
         }
 
         function validateInsideCompatibilityLive() {
-            if (currentPlatform !== 'mikrotik') {
-                clearInlineError();
-                return;
-            }
             const rawPriv = document.getElementById('privateSubnet').value.trim();
             const rawPub = document.getElementById('publicSubnet').value.trim();
-            const ratio = parseInt(document.getElementById('ratioSelect').value, 10);
+            const startPort = parseInt(document.getElementById('startPort').value, 10);
 
             if (!rawPriv) {
                 clearInlineError();
@@ -3047,25 +3108,230 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 return;
             }
 
-            const maxPrivatesSupported = publicPool.total * ratio;
-            const isSingleStartIp = (privatePool.segments.length === 1 && !rawPriv.includes('/') && !rawPriv.includes('-') && !/\s+to\s+/i.test(rawPriv));
+            const basePrivIp = extractBaseIp(rawPriv, '100.64.0.0');
+            const basePubIp = extractBaseIp(rawPub, '203.0.113.0');
 
-            if (isSingleStartIp) {
-                const startInt = privatePool.segments[0].startInt;
-                if (startInt + maxPrivatesSupported - 1 > 0xffffffff) {
-                    showInlineError(`IP inicial ${rawPriv} não possui ${maxPrivatesSupported.toLocaleString('pt-BR')} endereços IPv4 disponíveis até 255.255.255.255.`);
+            if (currentPlatform === 'mikrotik' || currentPlatform === 'linux') {
+                const isLinux = currentPlatform === 'linux';
+                const ratioElId = isLinux ? 'linuxRatioSelect' : 'ratioSelect';
+                const ratio = parseInt(document.getElementById(ratioElId).value, 10) || 32;
+                const maxPrivatesSupported = publicPool.total * ratio;
+                const singleStart = isSingleStartIpInput(rawPriv, privatePool);
+
+                // Linux: public block must be a single aligned CIDR
+                if (isLinux) {
+                    if (publicPool.segments.length !== 1 || !publicPool.segments[0].isCidr) {
+                        const alignedPub = formatAlignedCidr(basePubIp, publicPool.total);
+                        showInlineError(
+                            'No modo Linux (nftables), informe exatamente um único bloco público no formato CIDR (ex.: 203.0.113.0/27).',
+                            [{
+                                label: `Ajustar Público para ${alignedPub}`,
+                                primary: true,
+                                onClick: () => applySuggestedFix([{ id: 'publicSubnet', value: alignedPub }], `Público ajustado para ${alignedPub}.`)
+                            }]
+                        );
+                        return;
+                    }
+                    const pubSeg = publicPool.segments[0];
+                    const pubTokenRaw = rawPub.split('/')[0].trim();
+                    if (isValidIp(pubTokenRaw) && ipToInt(pubTokenRaw) !== pubSeg.startInt) {
+                        const netCidr = `${pubSeg.startIp}/${pubSeg.maskBits}`;
+                        showInlineError(
+                            `O bloco público deve começar no endereço de rede (${netCidr}).`,
+                            [{
+                                label: `Usar ${netCidr}`,
+                                primary: true,
+                                onClick: () => applySuggestedFix([{ id: 'publicSubnet', value: netCidr }], `Público alinhado para ${netCidr}.`)
+                            }]
+                        );
+                        return;
+                    }
+                }
+
+                if (singleStart) {
+                    const startInt = privatePool.segments[0].startInt;
+                    if (startInt + maxPrivatesSupported - 1 > 0xffffffff) {
+                        showInlineError(`IP inicial ${rawPriv} não possui ${maxPrivatesSupported.toLocaleString('pt-BR')} endereços IPv4 disponíveis até 255.255.255.255.`);
+                        return;
+                    }
+                    if (isLinux) {
+                        const blockSize = publicPool.segments[0].count;
+                        if (blockSize > 1 && ((startInt & (blockSize - 1)) >>> 0) !== 0) {
+                            const alignedInt = (startInt & ~(blockSize - 1)) >>> 0;
+                            const alignedIp = intToIp(alignedInt);
+                            showInlineError(
+                                `Para bloco público /${publicPool.segments[0].maskBits} (${blockSize} IPs), o IP privado inicial deve ser múltiplo de ${blockSize}.`,
+                                [{
+                                    label: `Alinhar Privado para ${alignedIp}`,
+                                    primary: true,
+                                    onClick: () => applySuggestedFix([{ id: 'privateSubnet', value: alignedIp }], `Privado alinhado para ${alignedIp}.`)
+                                }]
+                            );
+                            return;
+                        }
+                    }
+                    clearInlineError();
+                    return;
+                }
+
+                if (privatePool.total !== maxPrivatesSupported) {
+                    const suggestedPubCount = nextPowerOfTwo(Math.max(1, Math.ceil(privatePool.total / ratio)));
+                    const suggestedPubCidr = formatAlignedCidr(basePubIp, suggestedPubCount);
+                    const exactPubFits = isPowerOfTwo(privatePool.total / ratio) && (privatePool.total / ratio) >= 1;
+                    const suggestedPrivCidr = formatAlignedCidr(basePrivIp, maxPrivatesSupported);
+                    const ratioCandidate = privatePool.total / publicPool.total;
+                    const hasValidRatio = Number.isInteger(ratioCandidate) && VALID_RATIOS.includes(ratioCandidate);
+                    const expectedMask = isPowerOfTwo(maxPrivatesSupported) ? ` (/${32 - Math.log2(maxPrivatesSupported)})` : '';
+
+                    const pubAction = {
+                        label: exactPubFits
+                            ? `Ajustar Público para ${suggestedPubCidr}`
+                            : `Ajustar Público para ${suggestedPubCidr} (+ajuste)`,
+                        onClick: () => applySuggestedFix([{ id: 'publicSubnet', value: suggestedPubCidr }], `Público ajustado para ${suggestedPubCidr}.`)
+                    };
+                    const privAction = {
+                        label: `Ajustar Privado para ${suggestedPrivCidr}`,
+                        onClick: () => applySuggestedFix([{ id: 'privateSubnet', value: suggestedPrivCidr }], `Privado ajustado para ${suggestedPrivCidr}.`)
+                    };
+                    const ratioAction = hasValidRatio ? {
+                        label: `Mudar proporção para 1:${ratioCandidate}`,
+                        onClick: () => applySuggestedFix([{ id: ratioElId, value: ratioCandidate }], `Proporção alterada para 1:${ratioCandidate}.`)
+                    } : null;
+
+                    const actions = [];
+                    if (lastEditedField === 'private') {
+                        actions.push({ ...pubAction, primary: true });
+                        if (ratioAction) actions.push({ ...ratioAction, primary: false });
+                        else actions.push({ ...privAction, primary: false });
+                    } else if (lastEditedField === 'public') {
+                        actions.push({ ...privAction, primary: true });
+                        if (ratioAction) actions.push({ ...ratioAction, primary: false });
+                    } else {
+                        actions.push({ ...privAction, primary: true });
+                        if (exactPubFits) actions.push({ ...pubAction, primary: false });
+                        else if (ratioAction) actions.push({ ...ratioAction, primary: false });
+                    }
+
+                    showInlineError(
+                        `Bloco Inside incompatível com o bloco público: informado ${privatePool.total.toLocaleString('pt-BR')} IPs, mas ${publicPool.total.toLocaleString('pt-BR')} IP(s) público(s) × ${ratio} clientes/IP exige exatamente ${maxPrivatesSupported.toLocaleString('pt-BR')} IPs${expectedMask}.`,
+                        actions
+                    );
+                    return;
+                }
+
+                // Linux alignment check when pool totals already match
+                if (isLinux) {
+                    const pubSeg = publicPool.segments[0];
+                    const blockSize = pubSeg.count;
+                    const privStartInt = privatePool.segments[0].startInt;
+                    if (blockSize > 1 && ((privStartInt & (blockSize - 1)) >>> 0) !== 0) {
+                        const alignedInt = (privStartInt & ~(blockSize - 1)) >>> 0;
+                        const hasMask = privatePool.segments.length === 1 && privatePool.segments[0].isCidr && rawPriv.includes('/');
+                        const targetPriv = hasMask
+                            ? `${intToIp(alignedInt)}/${privatePool.segments[0].maskBits}`
+                            : intToIp(alignedInt);
+                        showInlineError(
+                            `Para bloco público /${pubSeg.maskBits} (${blockSize} IPs), o IP privado inicial deve ser múltiplo de ${blockSize}.`,
+                            [{
+                                label: `Alinhar Privado para ${targetPriv}`,
+                                primary: true,
+                                onClick: () => applySuggestedFix([{ id: 'privateSubnet', value: targetPriv }], `Privado alinhado para ${targetPriv}.`)
+                            }]
+                        );
+                        return;
+                    }
+                }
+
+                clearInlineError();
+                return;
+            }
+
+            if (currentPlatform === 'huawei') {
+                const portSize = parseInt(document.getElementById('hwPortSize').value, 10) || 512;
+                const endPort = parseInt(document.getElementById('hwEndPort').value, 10) || 65535;
+                if (isNaN(startPort) || isNaN(endPort) || endPort <= startPort || endPort > 65535) {
+                    clearInlineError();
+                    return;
+                }
+                const usable = endPort - startPort + 1;
+                const blocksPerIp = Math.floor(usable / portSize);
+                if (blocksPerIp < 1) {
+                    clearInlineError();
+                    return;
+                }
+                const maxCapacity = publicPool.total * blocksPerIp;
+                if (privatePool.total > maxCapacity) {
+                    const suggestedPubCount = nextPowerOfTwo(Math.ceil(privatePool.total / blocksPerIp));
+                    const suggestedPubCidr = formatAlignedCidr(basePubIp, suggestedPubCount);
+                    const privPow2 = nextPowerOfTwo(privatePool.total);
+                    const privFitsMax = privPow2 <= maxCapacity;
+                    const suggestedPriv = privFitsMax
+                        ? formatAlignedCidr(basePrivIp, maxCapacity)
+                        : `${basePrivIp}-${intToIp((ipToInt(basePrivIp) + maxCapacity - 1) >>> 0)}`;
+                    const smallerSize = [...VALID_HW_PORT_SIZES].reverse().find(sz => {
+                        if (sz >= portSize) return false;
+                        return publicPool.total * Math.floor(usable / sz) >= privatePool.total;
+                    });
+
+                    const pubAction = {
+                        label: `Expandir Público para ${suggestedPubCidr}`,
+                        onClick: () => applySuggestedFix([{ id: 'publicSubnet', value: suggestedPubCidr }], `Público expandido para ${suggestedPubCidr}.`)
+                    };
+                    const privAction = {
+                        label: `Ajustar Privado para ${suggestedPriv}`,
+                        onClick: () => applySuggestedFix([{ id: 'privateSubnet', value: suggestedPriv }], `Privado ajustado para ${suggestedPriv}.`)
+                    };
+                    const actions = [];
+                    if (lastEditedField === 'public') {
+                        actions.push({ ...privAction, primary: true });
+                    } else {
+                        actions.push({ ...pubAction, primary: true });
+                    }
+                    if (smallerSize) {
+                        actions.push({
+                            label: `Alterar bloco para ${smallerSize} portas`,
+                            primary: false,
+                            onClick: () => applySuggestedFix([{ id: 'hwPortSize', value: smallerSize }], `Bloco alterado para ${smallerSize} portas.`)
+                        });
+                    } else if (lastEditedField === 'public') {
+                        actions.push({ ...pubAction, primary: false });
+                    }
+
+                    showInlineError(
+                        `Capacidade insuficiente: informado ${privatePool.total.toLocaleString('pt-BR')} IPs privados, mas ${publicPool.total.toLocaleString('pt-BR')} IP(s) público(s) × ${blocksPerIp} blocos (${portSize} portas) suporta no máximo ${maxCapacity.toLocaleString('pt-BR')}.`,
+                        actions
+                    );
                     return;
                 }
                 clearInlineError();
                 return;
             }
 
-            if (privatePool.total !== maxPrivatesSupported) {
-                const expectedMask = isPowerOfTwo(maxPrivatesSupported) ? ` (/${32 - Math.log2(maxPrivatesSupported)})` : '';
-                showInlineError(`Bloco Inside incompatível com o bloco público: informado ${privatePool.total.toLocaleString('pt-BR')} IPs, mas ${publicPool.total.toLocaleString('pt-BR')} IP(s) público(s) × ${ratio} clientes/IP exige exatamente ${maxPrivatesSupported.toLocaleString('pt-BR')} IPs${expectedMask}. Ajuste o CIDR/range ou informe apenas o IP inicial.`);
-                return;
+            if (currentPlatform === 'a10') {
+                if (isNaN(startPort) || startPort < 1 || startPort > 65534) {
+                    clearInlineError();
+                    return;
+                }
+                const availPorts = 65536 - startPort;
+                const usersPerNat = Math.ceil(privatePool.total / publicPool.total);
+                const portsPerUser = Math.floor(availPorts / usersPerNat);
+                if (portsPerUser < 500) {
+                    const maxUsersFor1000 = Math.max(1, Math.floor(availPorts / 1000));
+                    const neededPub = nextPowerOfTwo(Math.ceil(privatePool.total / maxUsersFor1000));
+                    const suggestedPubCidr = formatAlignedCidr(basePubIp, neededPub);
+                    showInlineError(
+                        `Densidade alta no A10 ACOS: ~${Math.max(0, portsPerUser).toLocaleString('pt-BR')} portas/cliente (1:${usersPerNat}). Recomenda-se ao menos 1.000 portas/cliente.`,
+                        [{
+                            label: `Expandir Público para ${suggestedPubCidr}`,
+                            primary: true,
+                            onClick: () => applySuggestedFix([{ id: 'publicSubnet', value: suggestedPubCidr }], `Público expandido para ${suggestedPubCidr}.`)
+                        }],
+                        { warning: true }
+                    );
+                    return;
+                }
+                clearInlineError();
             }
-            clearInlineError();
         }
 
         function makeSummaryRow(label, value, highlight = false) {
@@ -3283,16 +3549,59 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             }
         }
 
-        function showInlineError(msg) {
+        function showInlineError(msg, actions = [], options = {}) {
             const banner = document.getElementById('formErrorBanner');
-            document.getElementById('formErrorText').textContent = msg;
-            banner.classList.remove('hidden');
-            setPrivateInputInvalid(true);
+            const textEl = document.getElementById('formErrorText');
+            const actionsEl = document.getElementById('formErrorActions');
+            const iconEl = document.getElementById('formErrorIcon');
+            const isWarning = Boolean(options && options.warning);
+
+            textEl.textContent = msg;
+            banner.className = isWarning
+                ? 'p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5'
+                : 'p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2.5';
+            if (iconEl) {
+                iconEl.className = isWarning
+                    ? 'w-4 h-4 text-amber-500 shrink-0 mt-0.5'
+                    : 'w-4 h-4 text-rose-500 shrink-0 mt-0.5';
+            }
+
+            if (actionsEl) {
+                actionsEl.innerHTML = '';
+                if (Array.isArray(actions) && actions.length > 0) {
+                    actions.forEach(action => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.textContent = action.label;
+                        if (action.primary) {
+                            btn.className = isWarning
+                                ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer'
+                                : 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer';
+                        } else {
+                            btn.className = isWarning
+                                ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition cursor-pointer'
+                                : 'px-2.5 py-1 rounded-md text-[11px] font-semibold border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer';
+                        }
+                        btn.addEventListener('click', action.onClick);
+                        actionsEl.appendChild(btn);
+                    });
+                    actionsEl.classList.remove('hidden');
+                } else {
+                    actionsEl.classList.add('hidden');
+                }
+            }
+
+            setPrivateInputInvalid(!isWarning);
         }
 
         function clearInlineError() {
             const banner = document.getElementById('formErrorBanner');
+            const actionsEl = document.getElementById('formErrorActions');
             if (banner) banner.classList.add('hidden');
+            if (actionsEl) {
+                actionsEl.innerHTML = '';
+                actionsEl.classList.add('hidden');
+            }
             setPrivateInputInvalid(false);
         }
 
