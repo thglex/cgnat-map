@@ -238,7 +238,7 @@
         <form id="cgnatForm" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
             <!-- Left Card: Textual Live Summary (equal height to Parameters card) -->
-            <aside id="liveSummaryCard" class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col h-full order-2 lg:order-1">
+            <aside id="liveSummaryCard" class="lg:col-span-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col h-full order-2 lg:order-1">
                 <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
                     <div class="flex items-center gap-2 min-w-0">
                         <i data-lucide="file-text" class="w-4 h-4 vendor-accent-text shrink-0"></i>
@@ -259,7 +259,7 @@
             </aside>
 
             <!-- Right Card: Parameters (equal height to Summary card) -->
-            <section class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col h-full order-1 lg:order-2">
+            <section class="lg:col-span-9 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col h-full order-1 lg:order-2">
                 <div class="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
                     <h2 class="text-sm font-semibold flex items-center gap-2">
                         <i data-lucide="sliders-horizontal" class="w-4 h-4 vendor-accent-text"></i>
@@ -913,12 +913,12 @@
             </div>
         </section>
 
-        <!-- Educational Reference Panel (CGNAT, Marco Civil & Full-Cone / EIN) -->
+        <!-- Educational Reference Panel (CGNAT, Marco Civil & Full-Cone NAT / EIM+EIF) -->
         <details id="eduGuideDetails" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
             <summary class="px-5 py-3.5 cursor-pointer flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 select-none hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                 <span class="flex items-center gap-2">
                     <i data-lucide="book-open" class="w-4 h-4 vendor-accent-text"></i>
-                    Guia Técnico: CGNAT Determinístico (Sem Servidor de Log), Marco Civil &amp; Full-Cone / EIN
+                    Guia Técnico: CGNAT Determinístico (Sem Servidor de Log), Marco Civil &amp; Full-Cone NAT (EIM/EIF)
                 </span>
                 <i data-lucide="chevron-down" class="w-4 h-4 chevron-icon transition-transform duration-200"></i>
             </summary>
@@ -954,7 +954,7 @@
                 <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 space-y-2 mtk-field">
                     <h3 class="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                         <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-500"></i>
-                        3. Full-Cone / EIN (RFC 5780 / RFC 5128) no RouterOS v7
+                        3. Endpoint-Independent NAT (Full-Cone / EIM+EIF · RFC 4787) no RouterOS v7
                     </h3>
                     <p class="text-[11px]">Melhora NAT Traversal em jogos (NAT Open), VoIP/SIP, WebRTC e WireGuard (exclusivo <strong>UDP</strong>). No RouterOS v7 usa a ação <code>action=endpoint-independent-nat</code> (3 regras: <code>srcnat</code> + <code>dstnat</code> + <code>filter forward</code>), e não é ativada aqui porque:</p>
                     <ul class="list-disc pl-4 space-y-1 text-[11px]">
