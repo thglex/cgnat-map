@@ -3,7 +3,7 @@
 Gerador web single-file de mapeamento determinístico de portas CGNAT (Fixed-NAT) em conformidade com a **RFC 6598**, voltado para operação de redes ISP e engenharia de borda.
 
 - **Acesso online (GitHub Pages):** https://thglex.github.io/cgnat-map/
-- **Histórico de versões:** consulte o [CHANGELOG.md](CHANGELOG.md) (tags SemVer `v1.0.0` – `v2.3.0`).
+- **Histórico de versões:** consulte o [CHANGELOG.md](CHANGELOG.md) (tags SemVer `v1.0.0` – `v2.4.0`).
 
 ## Fabricantes Suportados
 
@@ -24,8 +24,9 @@ Gerador web single-file de mapeamento determinístico de portas CGNAT (Fixed-NAT
 
 ## Recursos Gerais
 
-- **Resumo ao vivo:** painel lateral fixo em formato chave-valor cobrindo os parâmetros principais e configurações avançadas.
+- **Planejador de assinantes e validação assistida:** campo **Nº de Assinantes** com recomendação de CIDRs (aplicação em 1 clique), avisos acionáveis que preservam o IP base informado e validação em `blur`/`change`.
+- **Resumo ao vivo:** painel lateral compacto em formato chave-valor com prefixos CIDR, ordem priorizada (`Plataforma`, `Assinantes`, `IPv4 Públicos`) e botão para copiar o resumo.
 - **Consulta HTML offline:** exportação de relatório 100% offline (CSP-seguro) com busca por IP/porta.
 - **Busca, filtros e exportação:** busca por `IP:PORTA`, filtros por coluna e exportação CSV.
-- **Guia técnico integrado:** documentação colapsável sobre CGNAT, Marco Civil da Internet e referência de EIN (RFC 5780), filtrada pelo fabricante selecionado.
+- **Guia técnico integrado:** documentação colapsável neutra sobre CGNAT e Marco Civil da Internet, com boas práticas filtradas pelo fabricante selecionado (incluindo referência de Endpoint-Independent NAT / Full-Cone · RFC 4787 no MikroTik).
 - **Zero build / Offline:** aplicação contida em `index.html`, com ícones SVG inline e temas claro/escuro.
