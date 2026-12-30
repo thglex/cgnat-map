@@ -536,21 +536,21 @@
                             <!-- Bypass Local Subnets -->
                             <div>
                                 <span class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bypass de Tráfego Local</span>
-                                <input type="hidden" id="ignoreOption" value="n">
+                                <input type="hidden" id="ignoreOption" value="l">
                                 <div class="seg-group mb-1.5" role="radiogroup" aria-label="Bypass de Tráfego Local" data-seg-for="ignoreOption">
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="n" onclick="setSegmented('ignoreOption', 'n')">Não</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="n" onclick="setSegmented('ignoreOption', 'n')">Não</button>
                                     <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="s" onclick="setSegmented('ignoreOption', 's')">Prefixo</button>
-                                    <button type="button" class="seg-btn" role="radio" aria-checked="false" data-value="l" onclick="setSegmented('ignoreOption', 'l')">Addr-List</button>
+                                    <button type="button" class="seg-btn" role="radio" aria-checked="true" data-value="l" onclick="setSegmented('ignoreOption', 'l')">Addr-List</button>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    <div id="ignoreListNameWrap" class="hidden">
+                                    <div id="ignoreListNameWrap">
                                         <label for="ignoreListName" class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Nome da lista</label>
-                                        <input type="text" id="ignoreListName" value="CGNAT_BYPASS" placeholder="CGNAT_BYPASS"
+                                        <input type="text" id="ignoreListName" value="own_servers_list" placeholder="own_servers_list"
                                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                                     </div>
-                                    <div id="ignoreDataWrap" class="sm:col-span-2">
-                                        <label for="ignoreData" id="ignoreDataLabel" class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Prefixo de rede</label>
-                                        <input type="text" id="ignoreData" value="10.0.0.0/8" placeholder="Ex: 10.0.0.0/8 (1 prefixo)" disabled
+                                    <div id="ignoreDataWrap">
+                                        <label for="ignoreData" id="ignoreDataLabel" class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Prefixos (vírgula, opcional)</label>
+                                        <input type="text" id="ignoreData" value="" placeholder="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 (opcional)"
                                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs disabled:opacity-50 vendor-ring">
                                     </div>
                                 </div>
@@ -558,9 +558,12 @@
                                     ⚠ No modo <strong>Prefixo</strong> informe apenas 1 rede. Para múltiplos prefixos, selecione <strong>Addr-List</strong>.
                                 </p>
                                 <label class="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
-                                    <input type="checkbox" id="ignoreNoTrack" checked class="rounded border-slate-300 dark:border-slate-600">
-                                    Gerar regra <code>notrack</code> em <code>/ip/firewall/raw</code> (padrão)
+                                    <input type="checkbox" id="ignoreNoTrack" class="rounded border-slate-300 dark:border-slate-600">
+                                    Gerar regra <code>notrack</code> bidirecional em <code>/ip/firewall/raw</code>
                                 </label>
+                                <p id="noTrackStateWarning" class="hidden mt-1.5 text-[11px] text-amber-600 dark:text-amber-400 leading-snug">
+                                    ⚠ <strong>Atenção:</strong> <code>notrack</code> desativa o connection tracking (ida e volta) e quebra recursos que dependem de estado (firewall <code>established/related</code>, <code>dst-nat</code>, filas/QoS por conexão).
+                                </p>
                             </div>
 
                             <!-- Public Block Treatment (Blackhole / Loopback) -->
@@ -967,7 +970,7 @@
                         <li><strong>Hierarquia <code>netmap</code> (<code>/24 → /N</code>):</strong> reduz busca linear na tabela NAT em comparação a milhares de regras <code>src-nat</code> planas.</li>
                         <li><strong>FastTrack (<code>hw-offload</code>):</strong> acelera conexões estabelecidas em v7 com switch chip compatível; desmarque se o modelo processar via CPU.</li>
                         <li><strong>Carga incremental:</strong> use <em>Numeração Inicial das Chains</em> sequencial (<code>0</code>, <code>32</code>, <code>64</code>…) ao adicionar novos blocos públicos e desative FastTrack duplicado.</li>
-                        <li><strong>Bypass &amp; saída:</strong> <code>out-interface</code>/<code>out-interface-list</code> apenas em <code>chain=srcnat</code>; prefira <code>Addr-List</code> com <code>notrack</code> bidirecional para múltiplos prefixos.</li>
+                        <li><strong>Bypass &amp; saída:</strong> saída WAN sem filtro por padrão (<code>WAN</code> recomendado ao usar lista em <code>chain=srcnat</code>); bypass ativo via <code>Addr-List</code> (<code>own_servers_list</code>) com <code>accept</code> em <code>srcnat</code> antes dos jumps — ative <code>notrack</code> bidirecional apenas se puder abrir mão de estado (conntrack).</li>
                     </ul>
                 </div>
 
@@ -1297,14 +1300,9 @@
                 }
             }
             if (fieldId === 'ignoreOption') {
-                const ignDataEl = document.getElementById('ignoreData');
-                if (ignDataEl) {
-                    const cur = ignDataEl.value.trim();
-                    if (value === 'l' && (!cur || cur === '10.0.0.0/8')) {
-                        ignDataEl.value = '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16';
-                    } else if (value === 's' && cur === '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16') {
-                        ignDataEl.value = '10.0.0.0/8';
-                    }
+                const ignListEl = document.getElementById('ignoreListName');
+                if (value === 'l' && ignListEl && !ignListEl.value.trim()) {
+                    ignListEl.value = 'own_servers_list';
                 }
             }
             if (fieldId === 'cgnatInterfaceOption' || fieldId === 'uplinkOption' || fieldId === 'ignoreOption' || fieldId === 'fasttrackOption' || fieldId === 'rosVersionSelect' || fieldId === 'blackholeOption') {
@@ -1347,9 +1345,14 @@
             if (ignDataWrap) ignDataWrap.classList.toggle('sm:col-span-2', !isAddrList);
             if (ignDataLabel) ignDataLabel.textContent = isAddrList ? 'Prefixos (vírgula, opcional)' : 'Prefixo de rede';
             ignDataEl.placeholder = isAddrList
-                ? '10.0.0.0/8, 172.16.0.0/12 (opcional)'
+                ? '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 (opcional)'
                 : 'Ex: 10.0.0.0/8 (apenas 1 prefixo)';
-            document.getElementById('ignoreNoTrack').disabled = ignDisabled;
+            const noTrackEl = document.getElementById('ignoreNoTrack');
+            noTrackEl.disabled = ignDisabled;
+            const noTrackWarnEl = document.getElementById('noTrackStateWarning');
+            if (noTrackWarnEl) {
+                noTrackWarnEl.classList.toggle('hidden', ignDisabled || !noTrackEl.checked);
+            }
             const warnEl = document.getElementById('bypassPrefixWarning');
             if (warnEl) warnEl.classList.toggle('hidden', !(ignOpt === 's' && ignDataEl.value.includes(',')));
             const bhOpt = document.getElementById('blackholeOption').value;
@@ -1532,6 +1535,12 @@
 
                 const ignoreOptCheck = document.getElementById('ignoreOption').value;
                 const ignoreDataCheck = document.getElementById('ignoreData').value.trim();
+                if (ignoreOptCheck === 's' && !ignoreDataCheck) {
+                    const msg = 'No modo Bypass "Prefixo" informe 1 prefixo de rede (ex.: 10.0.0.0/8), ou selecione "Addr-List" / "Não".';
+                    showInlineError(msg);
+                    showToast('Informe o prefixo de bypass.', 'alert-triangle', 'text-amber-400');
+                    return;
+                }
                 if (ignoreOptCheck === 's' && ignoreDataCheck.includes(',')) {
                     const msg = 'No modo Bypass "Prefixo" informe apenas 1 rede. Para múltiplos prefixos, selecione "Addr-List".';
                     showInlineError(msg);
@@ -2009,7 +2018,7 @@
                 const uplinkName = document.getElementById('uplinkName').value.trim().replace(/^"+|"+$/g, '');
                 const ignoreOpt = document.getElementById('ignoreOption').value;
                 const ignoreData = document.getElementById('ignoreData').value.trim();
-                const ignoreListNameRaw = document.getElementById('ignoreListName').value.trim().replace(/^"+|"+$/g, '') || 'CGNAT_BYPASS';
+                const ignoreListNameRaw = document.getElementById('ignoreListName').value.trim().replace(/^"+|"+$/g, '') || 'own_servers_list';
                 const ignoreListQuoted = /\s/.test(ignoreListNameRaw) ? `"${ignoreListNameRaw}"` : ignoreListNameRaw;
                 const ignoreNoTrack = document.getElementById('ignoreNoTrack').checked;
                 const blackholeOpt = document.getElementById('blackholeOption').value;
@@ -2117,6 +2126,7 @@
                 // 3. RAW notrack bypass (bidirectional: separate src-address and dst-address rules)
                 if (ignoreOpt !== 'n' && ignoreNoTrack && (ignoreOpt === 'l' || bypassPrefixes.length > 0)) {
                     script += `# BYPASS RAW (NOTRACK)\n`;
+                    script += `# AVISO: notrack desativa o connection tracking e quebra regras/servicos dependentes de estado (firewall stateful, dst-nat, filas por conexao).\n`;
                     parsedPoolsMeta.privateSegments.forEach(seg => {
                         const privRange = seg.isCidr ? seg.raw : `${seg.startIp}-${seg.endIp}`;
                         if (ignoreOpt === 'l') {
@@ -2139,18 +2149,16 @@
                     script += `${cmd.filter} chain=forward action=accept connection-state=established,related\n\n`;
                 }
 
-                // 5. NAT bypass rules (bidirectional: separate src-address and dst-address rules)
+                // 5. NAT bypass rules (accept in srcnat before jumps)
                 script += `# CGNAT\n`;
                 if (ignoreOpt !== 'n' && (ignoreOpt === 'l' || bypassPrefixes.length > 0)) {
                     parsedPoolsMeta.privateSegments.forEach(seg => {
                         const privRange = seg.isCidr ? seg.raw : `${seg.startIp}-${seg.endIp}`;
                         if (ignoreOpt === 'l') {
-                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address-list=${ignoreListQuoted}${mtkInAttr} comment="CGNAT_BYPASS_DST_${ignoreListNameRaw}"\n`;
-                            script += `${cmd.nat} chain=srcnat action=accept src-address-list=${ignoreListQuoted} dst-address=${privRange} comment="CGNAT_BYPASS_SRC_${ignoreListNameRaw}"\n`;
+                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address-list=${ignoreListQuoted}${mtkInAttr} comment="CGNAT_BYPASS_${ignoreListNameRaw}"\n`;
                         } else {
                             const pfx = bypassPrefixes[0];
-                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address=${pfx}${mtkInAttr} comment="CGNAT_BYPASS_DST_${pfx}"\n`;
-                            script += `${cmd.nat} chain=srcnat action=accept src-address=${pfx} dst-address=${privRange} comment="CGNAT_BYPASS_SRC_${pfx}"\n`;
+                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address=${pfx}${mtkInAttr} comment="CGNAT_BYPASS_${pfx}"\n`;
                         }
                     });
                     script += `\n`;
@@ -2861,10 +2869,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('cgnatInterfaceName').value = '';
             setSegmented('uplinkOption', 'n');
             document.getElementById('uplinkName').value = 'WAN';
-            setSegmented('ignoreOption', 'n');
-            document.getElementById('ignoreListName').value = 'CGNAT_BYPASS';
-            document.getElementById('ignoreData').value = '10.0.0.0/8';
-            document.getElementById('ignoreNoTrack').checked = true;
+            setSegmented('ignoreOption', 'l');
+            document.getElementById('ignoreListName').value = 'own_servers_list';
+            document.getElementById('ignoreData').value = '';
+            document.getElementById('ignoreNoTrack').checked = false;
             setSegmented('blackholeOption', 's');
             document.getElementById('blackholeInterface').value = 'lo';
             document.getElementById('jumpChainName').value = 'CGNAT';
@@ -3768,7 +3776,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 const ignItems = (ignOpt !== 'n' && ignData) ? ignData.split(',').map(s => s.trim()).filter(Boolean).length : 0;
                 const addrListRules = ignOpt === 'l' ? ignItems : 0;
                 const rawRules = (ignOpt !== 'n' && ignNoTrack && (ignOpt === 'l' || ignItems > 0)) ? (effectivePriv.segments.length * 2) : 0;
-                const natBypass = (ignOpt !== 'n' && (ignOpt === 'l' || ignItems > 0)) ? (effectivePriv.segments.length * 2) : 0;
+                const natBypass = (ignOpt !== 'n' && (ignOpt === 'l' || ignItems > 0)) ? effectivePriv.segments.length : 0;
                 const useGrouped = (method === 'netmap' && ruleMode === 'netmap' && canUseNetmapGrouping(effectivePriv, publicPool));
                 let natCore = 0;
                 let chainsText = chainName;
@@ -3797,7 +3805,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 listEl.appendChild(makeSummaryRow('Chains', `${chainsText} (${useGrouped ? 'netmap' : 'src-nat'})`));
                 listEl.appendChild(makeSummaryRow('FastTrack', ftOpt === 's' ? (hwOn ? 'Ativo + hw-offload' : 'Ativo (sem hw-offload)') : 'Inativo'));
                 listEl.appendChild(makeSummaryRow('WAN (srcnat)', wanOpt === 'n' ? 'Qualquer' : `${wanOpt === 'l' ? 'list' : 'if'}="${wanName || '—'}"`));
-                const ignListNm = document.getElementById('ignoreListName').value.trim().replace(/^"+|"+$/g, '') || 'CGNAT_BYPASS';
+                const ignListNm = document.getElementById('ignoreListName').value.trim().replace(/^"+|"+$/g, '') || 'own_servers_list';
                 const ignSummary = ignOpt === 'n'
                     ? 'Sem bypass'
                     : (ignOpt === 'l'
