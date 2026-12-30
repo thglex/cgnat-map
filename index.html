@@ -467,15 +467,28 @@
                     </div>
 
                     <!-- Action Bar -->
-                    <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1 mt-auto">
-                        <button type="button" id="btnReset"
-                                class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
-                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Resetar
-                        </button>
-                        <button type="submit"
-                                class="px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-2 vendor-btn-primary">
-                            <i data-lucide="zap" class="w-4 h-4"></i> Gerar Mapa &amp; Script
-                        </button>
+                    <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1 mt-auto">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btnSavePreset" title="Salvar todos os parâmetros atuais em um arquivo JSON"
+                                    class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Salvar Preset
+                            </button>
+                            <button type="button" id="btnLoadPreset" title="Carregar parâmetros a partir de um arquivo JSON de preset"
+                                    class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Carregar Preset
+                            </button>
+                            <input type="file" id="presetFileInput" accept=".json,application/json" class="hidden" aria-label="Selecionar arquivo de preset JSON">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button type="button" id="btnReset"
+                                    class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Resetar
+                            </button>
+                            <button type="submit"
+                                    class="px-5 py-2 rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-2 vendor-btn-primary">
+                                <i data-lucide="zap" class="w-4 h-4"></i> Gerar Mapa &amp; Script
+                            </button>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -1066,6 +1079,12 @@
                 calculateCGNATMap();
             });
             document.getElementById('btnReset').addEventListener('click', resetForm);
+            document.getElementById('btnSavePreset').addEventListener('click', savePresetToFile);
+            document.getElementById('btnLoadPreset').addEventListener('click', () => {
+                const fileInput = document.getElementById('presetFileInput');
+                if (fileInput) fileInput.click();
+            });
+            document.getElementById('presetFileInput').addEventListener('change', handlePresetFileSelect);
             document.getElementById('btnExportCsv').addEventListener('click', exportToCSV);
             const btnCopySummary = document.getElementById('btnCopySummary');
             if (btnCopySummary) btnCopySummary.addEventListener('click', copyLiveSummary);
@@ -2840,6 +2859,216 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             showToast('CSV exportado com sucesso.', 'download', 'text-emerald-400');
         }
 
+        /* ---- Versioned JSON Presets ---- */
+        const PRESET_SCHEMA = 'cgnat-map-preset';
+        const PRESET_VERSION = 1;
+        const PRESET_PLATFORMS = ['mikrotik', 'a10', 'huawei', 'linux'];
+        const PRESET_FIELD_SPECS = {
+            // Segmented (11)
+            rosVersionSelect: { kind: 'segmented', allowed: ['v7', 'v6'] },
+            mtkProtocol: { kind: 'segmented', allowed: ['tcpudp', 'tcp'] },
+            fasttrackOption: { kind: 'segmented', allowed: ['s', 'n'] },
+            mtkMappingMode: { kind: 'segmented', allowed: ['netmap-grouped', 'netmap-srcnat', 'sequential-srcnat'] },
+            cgnatInterfaceOption: { kind: 'segmented', allowed: ['n', 's', 'l'] },
+            uplinkOption: { kind: 'segmented', allowed: ['n', 's', 'l'] },
+            ignoreOption: { kind: 'segmented', allowed: ['n', 's', 'l'] },
+            blackholeOption: { kind: 'segmented', allowed: ['s', '32', 'e', 'n'] },
+            a10Method: { kind: 'segmented', allowed: ['use-all-nat-ips', 'use-least-nat-ips'] },
+            hwPlatform: { kind: 'segmented', allowed: ['vsup', 'usg'] },
+            linuxProtocol: { kind: 'segmented', allowed: ['tcpudp', 'tcp'] },
+            // Selects (4)
+            ratioSelect: { kind: 'select', allowed: ['4', '8', '16', '32', '64', '128', '256'] },
+            linuxRatioSelect: { kind: 'select', allowed: ['4', '8', '16', '32', '64', '128', '256'] },
+            hwPortSize: { kind: 'select', allowed: ['256', '512', '1024', '2048', '4096'] },
+            a10TargetRatio: { kind: 'select', allowed: ['32', '64', '128'] },
+            // Numbers (7)
+            startPort: { kind: 'number', min: 1, max: 65534, allowEmpty: false },
+            subscriberCount: { kind: 'number', min: 1, max: 100000000, allowEmpty: true },
+            chainSequence: { kind: 'number', min: 0, max: 2147483392, allowEmpty: false },
+            hwEndPort: { kind: 'number', min: 1024, max: 65535, allowEmpty: false },
+            hwMappingId: { kind: 'number', min: 1, max: 65535, allowEmpty: false },
+            hwInsidePoolId: { kind: 'number', min: 1, max: 65535, allowEmpty: false },
+            hwGlobalPoolId: { kind: 'number', min: 1, max: 65535, allowEmpty: false },
+            // Texts (16)
+            privateSubnet: { kind: 'text', maxLength: 512 },
+            publicSubnet: { kind: 'text', maxLength: 512 },
+            cgnatInterfaceName: { kind: 'text', maxLength: 512 },
+            uplinkName: { kind: 'text', maxLength: 512 },
+            ignoreListName: { kind: 'text', maxLength: 512 },
+            ignoreData: { kind: 'text', maxLength: 512 },
+            blackholeInterface: { kind: 'text', maxLength: 512 },
+            jumpChainName: { kind: 'text', maxLength: 512 },
+            a10InsideListName: { kind: 'text', maxLength: 512 },
+            a10NatListName: { kind: 'text', maxLength: 512 },
+            hwInstanceName: { kind: 'text', maxLength: 512 },
+            hwSlot: { kind: 'text', maxLength: 512 },
+            hwSrcZone: { kind: 'text', maxLength: 512 },
+            hwDstZone: { kind: 'text', maxLength: 512 },
+            nftExclude: { kind: 'text', maxLength: 512 },
+            nftUplink: { kind: 'text', maxLength: 512 },
+            // Checkboxes (2)
+            fasttrackHwOffload: { kind: 'checkbox' },
+            ignoreNoTrack: { kind: 'checkbox' }
+        };
+
+        function isPlainObject(val) {
+            return typeof val === 'object' && val !== null && !Array.isArray(val);
+        }
+
+        function buildPresetPayload() {
+            const fields = {};
+            Object.entries(PRESET_FIELD_SPECS).forEach(([key, spec]) => {
+                const el = document.getElementById(key);
+                if (!el) return;
+                fields[key] = spec.kind === 'checkbox' ? Boolean(el.checked) : String(el.value);
+            });
+            return {
+                schema: PRESET_SCHEMA,
+                version: PRESET_VERSION,
+                exportedAt: new Date().toISOString(),
+                platform: currentPlatform,
+                fields
+            };
+        }
+
+        function savePresetToFile() {
+            const payload = buildPresetPayload();
+            const fileName = `cgnat-preset-${currentPlatform}-${new Date().toISOString().slice(0, 10)}.json`;
+            triggerBlobDownload(JSON.stringify(payload, null, 2) + '\n', fileName, 'application/json;charset=utf-8');
+            showToast('Preset salvo em JSON.', 'download', 'text-emerald-400');
+        }
+
+        function validateAndApplyPreset(rawObj) {
+            if (!isPlainObject(rawObj)) {
+                throw new Error('Arquivo de preset inválido: esperado um objeto JSON.');
+            }
+            if (rawObj.schema !== PRESET_SCHEMA) {
+                throw new Error(`Esquema de preset inválido: esperado "${PRESET_SCHEMA}".`);
+            }
+            if (rawObj.version !== PRESET_VERSION) {
+                throw new Error(`Versão de preset não suportada: ${String(rawObj.version)} (suportada: ${PRESET_VERSION}).`);
+            }
+
+            let normalizedPlatform = undefined;
+            if (rawObj.platform !== undefined) {
+                if (typeof rawObj.platform !== 'string' || !PRESET_PLATFORMS.includes(rawObj.platform)) {
+                    throw new Error('Plataforma inválida no preset.');
+                }
+                normalizedPlatform = rawObj.platform;
+            }
+
+            if (!isPlainObject(rawObj.fields)) {
+                throw new Error('Arquivo de preset inválido: campo "fields" ausente ou inválido.');
+            }
+
+            // Phase 1: strict validation without mutating the DOM (unknown keys are ignored)
+            const normalized = {};
+            for (const [key, spec] of Object.entries(PRESET_FIELD_SPECS)) {
+                if (!Object.prototype.hasOwnProperty.call(rawObj.fields, key)) continue;
+                const val = rawObj.fields[key];
+
+                if (spec.kind === 'segmented') {
+                    if (typeof val !== 'string' || !spec.allowed.includes(val)) {
+                        throw new Error(`Valor inválido em "${key}".`);
+                    }
+                    normalized[key] = val;
+                } else if (spec.kind === 'select') {
+                    const strVal = (typeof val === 'number' && Number.isFinite(val)) ? String(val) : val;
+                    if (typeof strVal !== 'string' || !spec.allowed.includes(strVal)) {
+                        throw new Error(`Valor inválido em "${key}".`);
+                    }
+                    normalized[key] = strVal;
+                } else if (spec.kind === 'checkbox') {
+                    if (typeof val !== 'boolean') {
+                        throw new Error(`Campo "${key}" deve ser booleano.`);
+                    }
+                    normalized[key] = val;
+                } else if (spec.kind === 'number') {
+                    if (spec.allowEmpty && (val === '' || val === null)) {
+                        normalized[key] = '';
+                    } else {
+                        const num = typeof val === 'number'
+                            ? val
+                            : (typeof val === 'string' && /^-?\d+$/.test(val.trim()) ? Number(val.trim()) : NaN);
+                        if (!Number.isInteger(num) || num < spec.min || num > spec.max) {
+                            throw new Error(`Número fora da faixa em "${key}".`);
+                        }
+                        normalized[key] = String(num);
+                    }
+                } else if (spec.kind === 'text') {
+                    if (typeof val !== 'string' || val.length > (spec.maxLength || 512)) {
+                        throw new Error(`Texto inválido em "${key}".`);
+                    }
+                    normalized[key] = val;
+                }
+            }
+
+            // Phase 2: apply in safe order (platform -> segmented/select -> text/number -> checkbox)
+            if (normalizedPlatform !== undefined) {
+                setPlatform(normalizedPlatform);
+            }
+            for (const [key, spec] of Object.entries(PRESET_FIELD_SPECS)) {
+                if (!Object.prototype.hasOwnProperty.call(normalized, key)) continue;
+                if (spec.kind === 'segmented') {
+                    setSegmented(key, normalized[key]);
+                } else if (spec.kind === 'select') {
+                    const el = document.getElementById(key);
+                    if (el) el.value = normalized[key];
+                }
+            }
+            for (const [key, spec] of Object.entries(PRESET_FIELD_SPECS)) {
+                if (!Object.prototype.hasOwnProperty.call(normalized, key)) continue;
+                if (spec.kind === 'text' || spec.kind === 'number') {
+                    const el = document.getElementById(key);
+                    if (el) el.value = normalized[key];
+                }
+            }
+            for (const [key, spec] of Object.entries(PRESET_FIELD_SPECS)) {
+                if (!Object.prototype.hasOwnProperty.call(normalized, key)) continue;
+                if (spec.kind === 'checkbox') {
+                    const el = document.getElementById(key);
+                    if (!el) continue;
+                    el.checked = normalized[key];
+                    if (key === 'fasttrackHwOffload') {
+                        const group = document.querySelector('[data-seg-for="fasttrackHwOffload"]');
+                        if (group) {
+                            group.querySelectorAll('.seg-btn').forEach(btn => {
+                                btn.setAttribute('aria-checked', btn.dataset.value === (normalized[key] ? '1' : '0') ? 'true' : 'false');
+                            });
+                        }
+                    }
+                }
+            }
+
+            lastEditedField = null;
+            syncDisabledFields();
+            updateVendorBadge();
+            hideSubscriberRecommendation();
+            clearInlineError();
+            validateInsideCompatibilityLive();
+            updateLiveSummary();
+            document.getElementById('statsCard').classList.add('hidden');
+            document.getElementById('outputSection').classList.add('hidden');
+            generatedMapData = [];
+            activeFilteredData = [];
+        }
+
+        async function handlePresetFileSelect(event) {
+            const input = event.target;
+            const file = input && input.files ? input.files[0] : null;
+            if (!file) return;
+            try {
+                const rawText = await file.text();
+                const parsed = JSON.parse(rawText);
+                validateAndApplyPreset(parsed);
+                showToast('Preset carregado com sucesso.', 'check-circle', 'text-emerald-400');
+            } catch (err) {
+                showToast((err && err.message) ? err.message : 'Arquivo de preset inválido.', 'alert-circle', 'text-rose-400');
+            } finally {
+                if (input) input.value = '';
+            }
+        }
+
         /* ---- Reset ---- */
         function resetForm() {
             setPlatform('mikrotik');
@@ -2861,6 +3090,10 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
             document.getElementById('hwSlot').value = '9';
             document.getElementById('hwSrcZone').value = 'trust';
             document.getElementById('hwDstZone').value = 'untrust';
+            document.getElementById('linuxRatioSelect').value = '32';
+            setSegmented('linuxProtocol', 'tcpudp');
+            document.getElementById('nftExclude').value = '';
+            document.getElementById('nftUplink').value = '';
             document.getElementById('startPort').value = '1024';
             document.getElementById('subscriberCount').value = '';
             document.getElementById('a10TargetRatio').value = '32';
