@@ -2168,16 +2168,18 @@
                     script += `${cmd.filter} chain=forward action=accept connection-state=established,related\n\n`;
                 }
 
-                // 5. NAT bypass rules (accept in srcnat before jumps)
+                // 5. NAT bypass rules (bidirectional: separate src-address and dst-address rules)
                 script += `# CGNAT\n`;
                 if (ignoreOpt !== 'n' && (ignoreOpt === 'l' || bypassPrefixes.length > 0)) {
                     parsedPoolsMeta.privateSegments.forEach(seg => {
                         const privRange = seg.isCidr ? seg.raw : `${seg.startIp}-${seg.endIp}`;
                         if (ignoreOpt === 'l') {
-                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address-list=${ignoreListQuoted}${mtkInAttr} comment="CGNAT_BYPASS_${ignoreListNameRaw}"\n`;
+                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address-list=${ignoreListQuoted}${mtkInAttr} comment="CGNAT_BYPASS_DST_${ignoreListNameRaw}"\n`;
+                            script += `${cmd.nat} chain=srcnat action=accept src-address-list=${ignoreListQuoted} dst-address=${privRange} comment="CGNAT_BYPASS_SRC_${ignoreListNameRaw}"\n`;
                         } else {
                             const pfx = bypassPrefixes[0];
-                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address=${pfx}${mtkInAttr} comment="CGNAT_BYPASS_${pfx}"\n`;
+                            script += `${cmd.nat} chain=srcnat action=accept src-address=${privRange} dst-address=${pfx}${mtkInAttr} comment="CGNAT_BYPASS_DST_${pfx}"\n`;
+                            script += `${cmd.nat} chain=srcnat action=accept src-address=${pfx} dst-address=${privRange} comment="CGNAT_BYPASS_SRC_${pfx}"\n`;
                         }
                     });
                     script += `\n`;
@@ -4009,7 +4011,7 @@ footer{color:var(--muted);padding:0 0 20px;font-size:12px}
                 const ignItems = (ignOpt !== 'n' && ignData) ? ignData.split(',').map(s => s.trim()).filter(Boolean).length : 0;
                 const addrListRules = ignOpt === 'l' ? ignItems : 0;
                 const rawRules = (ignOpt !== 'n' && ignNoTrack && (ignOpt === 'l' || ignItems > 0)) ? (effectivePriv.segments.length * 2) : 0;
-                const natBypass = (ignOpt !== 'n' && (ignOpt === 'l' || ignItems > 0)) ? effectivePriv.segments.length : 0;
+                const natBypass = (ignOpt !== 'n' && (ignOpt === 'l' || ignItems > 0)) ? (effectivePriv.segments.length * 2) : 0;
                 const useGrouped = (method === 'netmap' && ruleMode === 'netmap' && canUseNetmapGrouping(effectivePriv, publicPool));
                 let natCore = 0;
                 let chainsText = chainName;
